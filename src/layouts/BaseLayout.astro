@@ -1,0 +1,54 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Jules Wellner',
+  description = 'Sculpture, Ceramics, Tile installation',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+    <link rel="preconnect" href="https://www.googletagmanager.com" />
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-7VWZR5Z902"></script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { window.dataLayer.push(arguments); }
+      gtag('js', new Date());
+      gtag('config', 'G-7VWZR5Z902');
+    </script>
+  </head>
+  <body class="bg-black text-white">
+    <main class="min-h-screen flex-grow antialiased">
+      <slot />
+    </main>
+
+    <footer class="gap-6 text-center text-gray-500">
+      &copy; Jules Wellner 2024, 2025
+    </footer>
+
+    <nav class="fixed left-0 top-0 z-10 w-full bg-gray-800/50 py-2 text-white" aria-label="Main navigation">
+      <div class="mx-4 text-2xl font-bold">
+        <a href="/">&nbsp; Jules Wellner</a>
+      </div>
+      <ul class="flex justify-end space-x-6 pt-3">
+        <li><a href="/" class="hover:underline">Sculpture</a></li>
+        <li><a href="/pottery" class="hover:underline">Pottery</a></li>
+        <li><a href="/tile" class="hover:underline">Tile</a></li>
+        <li><a href="/about" class="hover:underline">About</a></li>
+        <li aria-hidden="true" class="w-4"></li>
+      </ul>
+    </nav>
+  </body>
+</html>

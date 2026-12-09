@@ -48,8 +48,8 @@ At the time this plan was written, the working tree already had uncommitted chan
 
 Record decisions, completed work, and blockers here as the phases proceed.
 
-- **Phase 1:** Not started.
-- **Phase 2:** Not started.
+- **Phase 1:** Not started; content grouping and artwork metadata still need review.
+- **Phase 2:** Initial Astro implementation complete for `/`, `/pottery`, `/tile`, and `/about`. Next.js source is retained in `app/` as a reference. The Astro build is configured for Cloudflare Workers, and a repeatable preview deployment script is available.
 - **Phase 3:** Not started.
-- **Phase 4:** Not started.
+- **Phase 4:** Preview Worker deployed and the four routes plus representative images returned HTTP 200. Visual/mobile review remains.
 - **Phase 5:** Not started.

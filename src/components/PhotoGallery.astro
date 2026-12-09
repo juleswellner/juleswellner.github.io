@@ -1,0 +1,28 @@
+---
+interface Photo {
+  src: string;
+  width: number;
+  height: number;
+  alt: string;
+}
+
+interface Props {
+  photos: Photo[];
+}
+
+const { photos } = Astro.props;
+---
+
+<div class="min-h-screen">
+  {photos.map((photo, index) => (
+    <img
+      class="object-scale-down max-h-full m-auto object-cover mb-5 max-h-screen"
+      src={photo.src}
+      alt={photo.alt}
+      width={photo.width}
+      height={photo.height}
+      loading={index === 0 ? 'eager' : 'lazy'}
+      fetchpriority={index === 0 ? 'high' : 'auto'}
+    />
+  ))}
+</div>
