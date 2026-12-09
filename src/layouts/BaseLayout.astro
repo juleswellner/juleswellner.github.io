@@ -20,6 +20,7 @@ const {
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="preconnect" href="https://www.googletagmanager.com" />
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-7VWZR5Z902"></script>
     <script is:inline>
@@ -38,17 +39,68 @@ const {
       &copy; Jules Wellner 2024, 2025
     </footer>
 
-    <nav class="fixed left-0 top-0 z-10 w-full bg-gray-800/50 py-2 text-white" aria-label="Main navigation">
-      <div class="mx-4 text-2xl font-bold">
-        <a href="/">&nbsp; Jules Wellner</a>
+    <nav id="site-navigation" class="fixed left-0 top-0 z-10 w-full bg-gray-800/50 py-2 text-white" aria-label="Main navigation">
+      <div class="mx-4 flex items-center justify-between">
+        <a href="/" class="text-2xl font-bold">&nbsp; Jules Wellner</a>
+        <button
+          id="site-menu-toggle"
+          type="button"
+          class="rounded p-2 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          aria-label="Open navigation menu"
+          aria-expanded="false"
+          aria-controls="site-menu"
+        >
+          <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path id="site-menu-icon" d="M4 6h16M4 12h16M4 18h16" />
+            <path id="site-close-icon" class="hidden" d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
       </div>
-      <ul class="flex justify-end space-x-6 pt-3">
-        <li><a href="/" class="hover:underline">Sculpture</a></li>
-        <li><a href="/pottery" class="hover:underline">Pottery</a></li>
-        <li><a href="/tile" class="hover:underline">Tile</a></li>
-        <li><a href="/about" class="hover:underline">About</a></li>
-        <li aria-hidden="true" class="w-4"></li>
-      </ul>
+      <div id="site-menu" class="absolute right-4 top-full min-w-48 border border-white/15 bg-gray-900/95 p-2 shadow-lg" hidden>
+        <ul class="flex flex-col gap-1">
+          <li><a href="/" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Sculpture</a></li>
+          <li><a href="/pottery" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Pottery</a></li>
+          <li><a href="/tile" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Tile</a></li>
+          <li><a href="/about" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">About</a></li>
+        </ul>
+      </div>
     </nav>
+
+    <script>
+      const navigation = document.querySelector<HTMLElement>('#site-navigation');
+      const menuButton = document.querySelector<HTMLButtonElement>('#site-menu-toggle');
+      const menu = document.querySelector<HTMLDivElement>('#site-menu');
+      const menuIcon = document.querySelector<SVGPathElement>('#site-menu-icon');
+      const closeIcon = document.querySelector<SVGPathElement>('#site-close-icon');
+
+      if (navigation && menuButton && menu && menuIcon && closeIcon) {
+        const setMenuOpen = (isOpen: boolean) => {
+          menu.hidden = !isOpen;
+          menuButton.setAttribute('aria-expanded', String(isOpen));
+          menuButton.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
+          menuIcon.classList.toggle('hidden', isOpen);
+          closeIcon.classList.toggle('hidden', !isOpen);
+        };
+
+        menuButton.addEventListener('click', () => {
+          setMenuOpen(menuButton.getAttribute('aria-expanded') !== 'true');
+        });
+
+        navigation.addEventListener('click', (event) => {
+          if (event.target instanceof HTMLAnchorElement) setMenuOpen(false);
+        });
+
+        document.addEventListener('click', (event) => {
+          if (event.target instanceof Node && !navigation.contains(event.target)) setMenuOpen(false);
+        });
+
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && menuButton.getAttribute('aria-expanded') === 'true') {
+            setMenuOpen(false);
+            menuButton.focus();
+          }
+        });
+      }
+    </script>
   </body>
 </html>
