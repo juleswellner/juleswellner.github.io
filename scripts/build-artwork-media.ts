@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile, rm, stat, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import convertHeic from 'heic-convert';
+import { parse as parseExif } from 'exifr';
 import sharp, { type OutputInfo, type Sharp } from 'sharp';
 import type {
   ArtworkCategory,
@@ -19,10 +21,13 @@ const generatedPublicRoot = path.join(projectRoot, 'public', 'generated', 'artwo
 const generatedDataDirectory = path.join(projectRoot, 'src', 'generated');
 const generatedManifestPath = path.join(generatedDataDirectory, 'artwork-manifest.ts');
 const generatedCachePath = path.join(generatedDataDirectory, 'artwork-media-cache.json');
-const transformationVersion = 'v1';
+const transformationVersion = 'v2-copyright-metadata';
+const copyrightNotice = 'Copyright © 2026 Jules Wellner';
 const targetWidths = [400, 800, 1400, 2400];
 const outputFormats: ArtworkImageFormat[] = ['avif', 'webp', 'jpeg'];
-const acceptedSourceExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.tif', '.tiff']);
+const acceptedSourceExtensions = new Set([
+  '.jpg', '.jpeg', '.png', '.webp', '.avif', '.heic', '.heif', '.tif', '.tiff',
+]);
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const categoryNames = new Set<ArtworkCategory>(['sculpture', 'pottery', 'tile']);
 
@@ -171,7 +176,43 @@ function viewIdFromSource(source: string): string {
     .replace(/^-|-$/g, '');
 }
 
-async function loadSourceArtworks(): Promise<SourceArtwork[]> {
+async function dateFromImage(sourcePath: string): Promise<string | undefined> {
+  try {
+    const metadata: unknown = await parseExif(sourcePath, {
+      pick: ['DateTimeOriginal', 'CreateDate', 'ModifyDate'],
+      reviveValues: false,
+    });
+    if (!isRecord(metadata)) return undefined;
+
+    for (const tag of ['DateTimeOriginal', 'CreateDate', 'ModifyDate']) {
+      const value = metadata[tag];
+      if (typeof value !== 'string') continue;
+      const match = /^(\d{4}):(\d{2}):(\d{2})(?:\s|$)/.exec(value.trim());
+      if (match === null) continue;
+
+      const date = `${match[1]}-${match[2]}-${match[3]}`;
+      const parsed = new Date(`${date}T00:00:00.000Z`);
+      if (!Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === date) {
+        return date;
+      }
+    }
+  } catch {
+    // Images without readable EXIF dates can still be used; the date stays optional.
+  }
+
+  return undefined;
+}
+
+async function imageInputForSharp(sourcePath: string): Promise<string | Buffer> {
+  const extension = path.extname(sourcePath).toLowerCase();
+  if (extension !== '.heic' && extension !== '.heif') return sourcePath;
+
+  const input = await readFile(sourcePath);
+  const decoded = await convertHeic({ buffer: input, format: 'JPEG', quality: 1 });
+  return Buffer.from(decoded);
+}
+
+async function loadSourceArtworks(persistInferredDates = false): Promise<SourceArtwork[]> {
   const metadataFiles = await findMetadataFiles(sourceRoot);
   if (metadataFiles.length === 0) throw new Error(`No artwork.json files found under ${sourceRoot}.`);
 
@@ -197,6 +238,17 @@ async function loadSourceArtworks(): Promise<SourceArtwork[]> {
       throw new Error(`${metadataPath}: primaryView file not found beside artwork.json: ${record.primaryView}.`);
     }
     const orderedSources = [primarySource, ...sources.filter((source) => source !== primarySource)];
+    let date = record.date;
+    if (date === undefined) {
+      for (const source of orderedSources) {
+        date = await dateFromImage(path.resolve(directory, source));
+        if (date !== undefined) break;
+      }
+
+      if (persistInferredDates && date !== undefined && isRecord(raw)) {
+        await writeFile(metadataPath, `${JSON.stringify({ ...raw, date }, null, 2)}\n`, 'utf8');
+      }
+    }
     const views: ArtworkSourceView[] = orderedSources.map((source) => ({
       id: viewIdFromSource(source),
       source,
@@ -205,7 +257,11 @@ async function loadSourceArtworks(): Promise<SourceArtwork[]> {
     const viewIds = new Set(views.map((view) => view.id));
     if (viewIds.size !== views.length) throw new Error(`${metadataPath}: image filenames produce duplicate view ids.`);
 
-    return { record: { ...record, views }, directory, metadataPath };
+    return {
+      record: { ...record, ...(date === undefined ? {} : { date }), views },
+      directory,
+      metadataPath,
+    };
   }));
 
   const ids = new Set<string>();
@@ -250,11 +306,19 @@ async function loadSourceArtworks(): Promise<SourceArtwork[]> {
 }
 
 async function encodeImage(
-  sourcePath: string,
+  imageInput: string | Buffer,
   width: number,
   format: ArtworkImageFormat,
 ): Promise<{ data: Buffer; info: OutputInfo }> {
-  let pipeline: Sharp = sharp(sourcePath).rotate().resize({ width, withoutEnlargement: true });
+  let pipeline: Sharp = sharp(imageInput)
+    .rotate()
+    .resize({ width, withoutEnlargement: true })
+    .withExif({
+      IFD0: {
+        Artist: 'Jules Wellner',
+        Copyright: copyrightNotice,
+      },
+    });
 
   if (format === 'avif') pipeline = pipeline.avif({ quality: 52, effort: 5 });
   else if (format === 'webp') pipeline = pipeline.webp({ quality: 78 });
@@ -328,13 +392,14 @@ async function generateView(
   const swapsAxes = metadata.orientation !== undefined && [5, 6, 7, 8].includes(metadata.orientation);
   const width = swapsAxes ? metadata.height : metadata.width;
   const height = swapsAxes ? metadata.width : metadata.height;
+  const imageInput = await imageInputForSharp(sourcePath);
   const widths = targetWidths.filter((targetWidth) => targetWidth <= width);
   if (widths.length === 0) widths.push(width);
 
   const variants: ArtworkView['variants'] = { avif: [], webp: [], jpeg: [] };
   for (const format of outputFormats) {
     for (const targetWidth of widths) {
-      const { data, info } = await encodeImage(sourcePath, targetWidth, format);
+      const { data, info } = await encodeImage(imageInput, targetWidth, format);
       const fingerprint = createHash('sha256').update(data).digest('hex').slice(0, 10);
       const extension = format === 'jpeg' ? 'jpg' : format;
       const filename = `${source.id}-${info.width}-${fingerprint}.${extension}`;
@@ -473,7 +538,7 @@ async function run(): Promise<void> {
     throw new Error('Usage: tsx scripts/build-artwork-media.ts <validate|build|cache>');
   }
 
-  const artworks = await loadSourceArtworks();
+  const artworks = await loadSourceArtworks(command === 'build');
   const sourceViewCount = artworks.reduce((sum, artwork) => sum + artwork.record.views.length, 0);
   console.log(`Validated ${artworks.length} artwork records and ${sourceViewCount} source views.`);
   if (command === 'validate') return;

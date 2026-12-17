@@ -23,7 +23,12 @@ const largestJpeg = (view: ArtworkView) =>
       const year = artwork.date?.slice(0, 4);
 
       return (
-        <section class="mx-auto w-full max-w-3xl" data-artwork-gallery={artwork.slug} aria-labelledby={`title-${artwork.slug}`}>
+        <section
+          class="mx-auto w-full max-w-3xl"
+          data-artwork-gallery={artwork.slug}
+          data-artwork-description={artwork.description ?? ''}
+          aria-labelledby={`title-${artwork.slug}`}
+        >
           <a
             class="group relative block overflow-hidden bg-neutral-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             href={largestJpeg(primaryView)}
@@ -88,6 +93,32 @@ const largestJpeg = (view: ArtworkView) =>
     pswpModule: () => import('photoswipe'),
     showHideAnimationType: 'zoom',
     indexIndicatorSep: '/',
+    paddingFn: (_viewportSize, itemData) => {
+      const hasDescription = Boolean(
+        itemData.element?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.artworkDescription,
+      );
+      return { top: 0, bottom: hasDescription ? 120 : 0, left: 0, right: 0 };
+    },
+  });
+
+  lightbox.on('uiRegister', () => {
+    lightbox.pswp?.ui.registerElement({
+      name: 'artwork-description',
+      appendTo: 'root',
+      onInit: (element, photoSwipe) => {
+        element.setAttribute('aria-live', 'polite');
+
+        const updateDescription = () => {
+          const gallery = photoSwipe.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
+          const description = gallery?.dataset.artworkDescription?.trim() ?? '';
+          element.textContent = description;
+          element.hidden = !description;
+        };
+
+        updateDescription();
+        photoSwipe.on('change', updateDescription);
+      },
+    });
   });
 
   let counterPositionFrame = 0;
@@ -152,6 +183,23 @@ const largestJpeg = (view: ArtworkView) =>
 </script>
 
 <style is:global>
+  .pswp__artwork-description {
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    left: max(20px, env(safe-area-inset-left));
+    z-index: 10;
+    max-height: 96px;
+    overflow-y: auto;
+    color: white;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: center;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 90%);
+    pointer-events: none;
+  }
+
   .pswp__counter {
     position: fixed !important;
     top: auto;
