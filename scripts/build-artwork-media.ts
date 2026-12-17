@@ -53,11 +53,14 @@ function requireString(value: unknown, field: string, filePath: string): string 
 
 function parseArtworkRecord(value: unknown, filePath: string): ArtworkSourceRecord {
   if (!isRecord(value)) throw new Error(`${filePath}: artwork metadata must be an object.`);
+  if ('slug' in value) {
+    throw new Error(`${filePath}: remove the "slug" property; the piece directory name is the slug.`);
+  }
   if ('views' in value) {
     throw new Error(`${filePath}: remove the "views" array; images are discovered beside artwork.json.`);
   }
 
-  const slug = requireString(value.slug, 'slug', filePath);
+  const slug = path.basename(path.dirname(filePath));
   if (!slugPattern.test(slug)) throw new Error(`${filePath}: invalid artwork slug "${slug}".`);
 
   const category = requireString(value.category, 'category', filePath);
