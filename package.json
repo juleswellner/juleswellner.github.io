@@ -22,5 +22,8 @@
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "wrangler": "^4.172.1"
+  },
+  "dependencies": {
+    "photoswipe": "^5.4.4"
   }
 }

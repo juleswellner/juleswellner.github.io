@@ -1,48 +1,167 @@
 ---
-import type { ArtworkPiece, ArtworkImageSource } from '../data/artwork-types';
+import type { ArtworkPiece, ArtworkImageSource, ArtworkView } from '../data/artwork-types';
 
 interface Props {
   artworks: ArtworkPiece[];
 }
+
 const { artworks } = Astro.props;
 
 const srcSet = (sources: ArtworkImageSource[]) =>
   sources.map(({ src, width }) => `${src} ${width}w`).join(', ');
+
+const largestJpeg = (view: ArtworkView) =>
+  view.variants.jpeg.reduce((largest, current) =>
+    current.width > largest.width ? current : largest,
+  ).src;
 ---
 
-<div class="min-h-screen">
-  {artworks.map((artwork) => (
-    <section class="mb-8">
-      {artwork.views.map((photo, index) => (
-        <figure class="mb-5">
-          <picture class="block">
-            <source type="image/avif" srcset={srcSet(photo.variants.avif)} sizes="100vw" />
-            <source type="image/webp" srcset={srcSet(photo.variants.webp)} sizes="100vw" />
-            <img
-              class="object-scale-down max-h-full m-auto block object-cover max-h-screen"
-              src={photo.fallbackSrc}
-              srcset={srcSet(photo.variants.jpeg)}
-              sizes="100vw"
-              alt={photo.alt}
-              width={photo.width}
-              height={photo.height}
-              loading={artwork.order === 1 && index === 0 ? 'eager' : 'lazy'}
-              fetchpriority={artwork.order === 1 && index === 0 ? 'high' : 'auto'}
-            />
-          </picture>
-          {index === 0 && (artwork.title || artwork.date || artwork.description) && (
-            <figcaption class="mx-auto mt-3 max-w-3xl px-4 text-center">
-              {(artwork.title || artwork.date) && (
-                <h2 class="text-lg font-medium">
-                  {artwork.title}
-                  {artwork.date && <span>{artwork.title ? ` (${artwork.date.slice(0, 4)})` : artwork.date.slice(0, 4)}</span>}
-                </h2>
+<div class="mx-auto min-h-screen w-full max-w-5xl px-3 pb-12 pt-20 sm:px-6">
+  <div class="flex flex-col gap-10">
+    {artworks.map((artwork, artworkIndex) => {
+      const primaryView = artwork.views[0];
+      const year = artwork.date?.slice(0, 4);
+
+      return (
+        <section class="mx-auto w-full max-w-3xl" data-artwork-gallery={artwork.slug} aria-labelledby={`title-${artwork.slug}`}>
+          <a
+            class="group relative block overflow-hidden bg-neutral-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            href={largestJpeg(primaryView)}
+            data-pswp-width={primaryView.width}
+            data-pswp-height={primaryView.height}
+            data-pswp-srcset={srcSet(primaryView.variants.jpeg)}
+            aria-label={`View ${artwork.title ?? 'artwork'}${artwork.views.length > 1 ? `, ${artwork.views.length} views` : ''}`}
+          >
+            <picture class="block">
+              <source type="image/avif" srcset={srcSet(primaryView.variants.avif)} sizes="(max-width: 768px) 100vw, 768px" />
+              <source type="image/webp" srcset={srcSet(primaryView.variants.webp)} sizes="(max-width: 768px) 100vw, 768px" />
+              <img
+                class="mx-auto block h-auto max-h-[80vh] w-full object-contain"
+                src={primaryView.fallbackSrc}
+                srcset={srcSet(primaryView.variants.jpeg)}
+                sizes="(max-width: 768px) 100vw, 768px"
+                alt={primaryView.alt || artwork.description || artwork.title || 'Sculpture artwork'}
+                width={primaryView.width}
+                height={primaryView.height}
+                loading={artworkIndex === 0 ? 'eager' : 'lazy'}
+                fetchpriority={artworkIndex === 0 ? 'high' : 'auto'}
+              />
+              {artwork.views.length > 1 && (
+                <span class="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1 text-xs text-white">
+                  {artwork.views.length} views
+                </span>
               )}
-              {artwork.description && <p class="mt-1 text-sm">{artwork.description}</p>}
-            </figcaption>
-          )}
-        </figure>
-      ))}
-    </section>
-  ))}
+            </picture>
+          </a>
+
+          <div class="px-1 pt-3">
+            <h2 id={`title-${artwork.slug}`} class="text-lg font-medium">
+              {artwork.title ?? artwork.slug.replaceAll('-', ' ')}
+              {year && <span class="ml-2 text-sm font-normal text-neutral-400">{year}</span>}
+            </h2>
+          </div>
+
+          {artwork.views.slice(1).map((view) => (
+            <a
+              class="hidden"
+              href={largestJpeg(view)}
+              data-pswp-width={view.width}
+              data-pswp-height={view.height}
+              data-pswp-srcset={srcSet(view.variants.jpeg)}
+              aria-hidden="true"
+              tabindex="-1"
+            />
+          ))}
+        </section>
+      );
+    })}
+  </div>
 </div>
+
+<script>
+  import PhotoSwipeLightbox from 'photoswipe/lightbox';
+  import 'photoswipe/style.css';
+
+  const lightbox = new PhotoSwipeLightbox({
+    gallery: '[data-artwork-gallery]',
+    children: 'a',
+    pswpModule: () => import('photoswipe'),
+    showHideAnimationType: 'zoom',
+    indexIndicatorSep: '/',
+  });
+
+  let counterPositionFrame = 0;
+
+  const positionCounter = () => {
+    cancelAnimationFrame(counterPositionFrame);
+    counterPositionFrame = requestAnimationFrame(() => {
+      const photoSwipe = lightbox.pswp;
+      const counter = photoSwipe?.element?.querySelector<HTMLElement>('.pswp__counter');
+      const image = photoSwipe?.currSlide?.content.element;
+      if (!counter || !(image instanceof HTMLImageElement)) return;
+
+      const imageBounds = image.getBoundingClientRect();
+      if (!imageBounds.width || !imageBounds.height) return;
+
+      const counterBounds = counter.getBoundingClientRect();
+      const inset = 12;
+      const maxLeft = window.innerWidth - counterBounds.width - inset;
+      const maxTop = window.innerHeight - counterBounds.height - inset;
+      const left = Math.min(Math.max(imageBounds.right - counterBounds.width - inset, inset), maxLeft);
+      const top = Math.min(Math.max(imageBounds.bottom - counterBounds.height - inset, inset), maxTop);
+
+      counter.style.left = `${left}px`;
+      counter.style.top = `${top}px`;
+      counter.style.right = 'auto';
+      counter.style.bottom = 'auto';
+    });
+  };
+
+  lightbox.on('afterInit', positionCounter);
+  lightbox.on('change', positionCounter);
+  lightbox.on('zoomPanUpdate', positionCounter);
+  lightbox.on('imageSizeChange', positionCounter);
+  window.addEventListener('resize', positionCounter);
+
+  let viewerHistoryActive = false;
+  let handlingPopState = false;
+
+  lightbox.on('beforeOpen', () => {
+    const currentSlide = lightbox.pswp?.currSlide;
+    const galleryLink = currentSlide?.data.element;
+    const artworkSlug = galleryLink?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.artworkGallery;
+    if (!artworkSlug || viewerHistoryActive) return;
+
+    history.pushState({ artworkViewer: true }, '', `?artwork=${encodeURIComponent(artworkSlug)}`);
+    viewerHistoryActive = true;
+  });
+
+  lightbox.on('close', () => {
+    if (viewerHistoryActive && !handlingPopState) history.back();
+    viewerHistoryActive = false;
+    handlingPopState = false;
+  });
+
+  window.addEventListener('popstate', () => {
+    if (!viewerHistoryActive || !lightbox.pswp) return;
+    handlingPopState = true;
+    lightbox.pswp.close();
+  });
+
+  lightbox.init();
+</script>
+
+<style is:global>
+  .pswp__counter {
+    position: fixed !important;
+    top: auto;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    left: auto;
+    margin: 0;
+    padding: 0 12px;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 70%);
+    text-shadow: none;
+  }
+</style>
