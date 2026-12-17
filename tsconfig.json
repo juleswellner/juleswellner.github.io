@@ -16,16 +16,6 @@
     "isolatedModules": true,
     "jsx": "preserve",
     "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
-    "paths": {
-      "@/*": [
-        "./*"
-      ]
-    },
     "target": "ES2017"
   },
   "include": [".astro/types.d.ts", "src/**/*", "**/*.ts"],

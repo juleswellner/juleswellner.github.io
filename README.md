@@ -1,6 +1,6 @@
 # Jules Wellner portfolio
 
-The active site is built with Astro, Tailwind CSS, and the Cloudflare adapter. The original Next.js source remains in `app/` as a reference during the migration; Astro pages live in `src/pages/`.
+The site is built with Astro, strict TypeScript, Tailwind CSS, and the Cloudflare adapter. Astro pages live in `src/pages/`.
 
 ## Local development
 
