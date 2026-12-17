@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "artwork:validate": "tsx scripts/build-artwork-media.ts validate",
+    "artwork:build": "tsx scripts/build-artwork-media.ts build",
+    "predev": "npm run artwork:build",
     "dev": "astro dev",
+    "prebuild": "npm run artwork:build",
     "build": "astro build",
     "preview": "astro preview",
     "deploy:preview": "npm run build && wrangler deploy --config dist/server/wrangler.json --name juleswellner-astro-preview"
@@ -13,8 +17,10 @@
     "@types/node": "^20",
     "astro": "^7.4.14",
     "postcss": "^8",
+    "sharp": "^0.35.6",
     "tailwindcss": "^3.4.1",
-    "typescript": "^5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
     "wrangler": "^4.172.1"
   }
 }

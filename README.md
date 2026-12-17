@@ -2,6 +2,26 @@
 
 The site is built with Astro, strict TypeScript, Tailwind CSS, and the Cloudflare adapter. Astro pages live in `src/pages/`.
 
+## Artwork photos
+
+Full-resolution artwork photos live beside each piece's `artwork.json` in `artwork-source/<category>/<piece-slug>/`. The originals are not under `public/` and are not sent to the browser. The generator creates versioned AVIF, WebP, and JPEG delivery images under `public/generated/artwork/`, plus a typed manifest under `src/generated/`. Both generated directories are ignored by Git; the original photos and metadata are tracked.
+
+To add a piece, create a folder such as `artwork-source/sculpture/my-piece/`, place its original photos directly in that folder, then add `artwork.json`:
+
+```json
+{
+  "slug": "my-piece",
+  "category": "sculpture",
+  "order": 9,
+  "title": "Optional title",
+  "date": "2025-01-01",
+  "description": "Optional description.",
+  "primaryView": "front.jpg"
+}
+```
+
+Omit `title`, `date`, and `description` when they are unknown. The optional `date` uses `YYYY-MM-DD` format; only its year appears beside the title in the gallery caption. `primaryView` names the primary image file beside `artwork.json`. The build discovers all images in the piece folder, puts the primary image first, and sorts the remaining views by filename. The description supplies the primary image's alt text; other views use empty alt text. Set the piece to `"published": false` to retain its images without generating or displaying them. Run `npm run artwork:validate` to check metadata and source files; `npm run dev` and `npm run build` prepare the generated image files automatically. The build uses 400w, 800w, 1400w, and 2400w targets without enlarging smaller originals.
+
 ## Local development
 
 ```sh

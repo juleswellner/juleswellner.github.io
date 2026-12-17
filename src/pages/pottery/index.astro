@@ -1,20 +1,17 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PhotoGallery from '../../components/PhotoGallery.astro';
+import { getArtworksByCategory } from '../../data/artworks';
 
 export const prerender = true;
 
-const photos = [
-  { src: '/IMG_8306.jpg', width: 3024, height: 4032, alt: 'Pottery photograph 1' },
-  { src: '/IMG_8309.jpg', width: 4032, height: 3024, alt: 'Pottery photograph 2' },
-  { src: '/IMG_8310.jpg', width: 4032, height: 3024, alt: 'Pottery photograph 3' },
-];
+const artworks = getArtworksByCategory('pottery');
 ---
 
 <BaseLayout>
   <div class="items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
     <div class="flex gap-4 justify-center">
-      <PhotoGallery photos={photos} />
+      <PhotoGallery artworks={artworks} />
     </div>
   </div>
 </BaseLayout>

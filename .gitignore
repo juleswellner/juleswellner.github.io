@@ -13,6 +13,8 @@
 /.astro/
 /dist/
 /.wrangler/
+/src/generated/
+/public/generated/artwork/
 
 # production
 /build
