@@ -33,6 +33,7 @@ const categoryNames = new Set<ArtworkCategory>(['sculpture', 'pottery', 'tile'])
 
 interface SourceArtwork {
   record: ArtworkSourceRecord;
+  category: ArtworkCategory;
   directory: string;
   metadataPath: string;
 }
@@ -64,17 +65,19 @@ function parseArtworkRecord(value: unknown, filePath: string): ArtworkSourceReco
   if ('views' in value) {
     throw new Error(`${filePath}: remove the "views" array; images are discovered beside artwork.json.`);
   }
+  if ('order' in value) {
+    throw new Error(`${filePath}: remove the "order" property; artworks are ordered by date.`);
+  }
+  if ('category' in value) {
+    throw new Error(`${filePath}: remove the "category" property; it is derived from the parent directory.`);
+  }
 
   const slug = path.basename(path.dirname(filePath));
   if (!slugPattern.test(slug)) throw new Error(`${filePath}: invalid artwork slug "${slug}".`);
 
-  const category = requireString(value.category, 'category', filePath);
+  const category = path.basename(path.dirname(path.dirname(filePath)));
   if (!categoryNames.has(category as ArtworkCategory)) {
     throw new Error(`${filePath}: unsupported artwork category "${category}".`);
-  }
-
-  if (!Number.isInteger(value.order) || typeof value.order !== 'number' || value.order < 0) {
-    throw new Error(`${filePath}: "order" must be a non-negative integer.`);
   }
 
   const published = value.published;
@@ -124,8 +127,6 @@ function parseArtworkRecord(value: unknown, filePath: string): ArtworkSourceReco
 
   return {
     slug,
-    category: category as ArtworkCategory,
-    order: value.order,
     primaryView,
     views: [],
     ...(published === undefined ? {} : { published }),
@@ -203,9 +204,8 @@ async function dateFromImage(sourcePath: string): Promise<string | undefined> {
   return undefined;
 }
 
-async function imageInputForSharp(sourcePath: string): Promise<string | Buffer> {
-  const extension = path.extname(sourcePath).toLowerCase();
-  if (extension !== '.heic' && extension !== '.heif') return sourcePath;
+async function imageInputForSharp(sourcePath: string, detectedFormat?: string): Promise<string | Buffer> {
+  if (detectedFormat !== 'heif') return sourcePath;
 
   const input = await readFile(sourcePath);
   const decoded = await convertHeic({ buffer: input, format: 'JPEG', quality: 1 });
@@ -221,7 +221,8 @@ async function loadSourceArtworks(persistInferredDates = false): Promise<SourceA
     const record = parseArtworkRecord(raw, metadataPath);
     const directory = path.dirname(metadataPath);
     const relativeDirectory = path.relative(sourceRoot, directory).split(path.sep).join('/');
-    const expectedDirectory = `${record.category}/${record.slug}`;
+    const category = path.basename(path.dirname(directory));
+    const expectedDirectory = `${category}/${record.slug}`;
     if (relativeDirectory !== expectedDirectory) {
       throw new Error(`${metadataPath}: directory must be ${expectedDirectory}.`);
     }
@@ -259,21 +260,17 @@ async function loadSourceArtworks(persistInferredDates = false): Promise<SourceA
 
     return {
       record: { ...record, ...(date === undefined ? {} : { date }), views },
+      category: category as ArtworkCategory,
       directory,
       metadataPath,
     };
   }));
 
   const ids = new Set<string>();
-  const orders = new Set<string>();
   for (const artwork of artworks) {
-    const identity = `${artwork.record.category}/${artwork.record.slug}`;
+    const identity = `${artwork.category}/${artwork.record.slug}`;
     if (ids.has(identity)) throw new Error(`Duplicate artwork record: ${identity}.`);
     ids.add(identity);
-
-    const order = `${artwork.record.category}/${artwork.record.order}`;
-    if (orders.has(order)) throw new Error(`Duplicate display order ${order}.`);
-    orders.add(order);
   }
 
   const referencedFiles = new Set<string>();
@@ -300,8 +297,19 @@ async function loadSourceArtworks(persistInferredDates = false): Promise<SourceA
   }
 
   return artworks.sort((left, right) => {
-    const categoryOrder = left.record.category.localeCompare(right.record.category);
-    return categoryOrder || left.record.order - right.record.order;
+    const categoryOrder = left.category.localeCompare(right.category);
+    if (categoryOrder !== 0) return categoryOrder;
+    const leftDate = left.record.date;
+    const rightDate = right.record.date;
+    if (leftDate !== undefined && rightDate !== undefined) {
+      const dateOrder = rightDate.localeCompare(leftDate);
+      if (dateOrder !== 0) return dateOrder;
+    } else if (leftDate !== undefined) {
+      return -1;
+    } else if (rightDate !== undefined) {
+      return 1;
+    }
+    return left.record.slug.localeCompare(right.record.slug);
   });
 }
 
@@ -313,6 +321,7 @@ async function encodeImage(
   let pipeline: Sharp = sharp(imageInput)
     .rotate()
     .resize({ width, withoutEnlargement: true })
+    // Set only the portfolio credit; do not copy source EXIF, GPS, IPTC, or XMP metadata.
     .withExif({
       IFD0: {
         Artist: 'Jules Wellner',
@@ -327,8 +336,8 @@ async function encodeImage(
   return pipeline.toBuffer({ resolveWithObject: true });
 }
 
-function viewCacheKey(artwork: ArtworkSourceRecord, view: ArtworkSourceView): string {
-  return `${artwork.category}/${artwork.slug}/${view.id}`;
+function viewCacheKey(category: ArtworkCategory, artwork: ArtworkSourceRecord, view: ArtworkSourceView): string {
+  return `${category}/${artwork.slug}/${view.id}`;
 }
 
 function localPathFromGeneratedUrl(url: string): string | undefined {
@@ -371,6 +380,7 @@ async function readMediaCache(): Promise<ArtworkMediaCache> {
 
 async function generateView(
   source: ArtworkSourceView,
+  category: ArtworkCategory,
   artwork: ArtworkSourceRecord,
   artworkDirectory: string,
   sourceHash: string,
@@ -392,7 +402,7 @@ async function generateView(
   const swapsAxes = metadata.orientation !== undefined && [5, 6, 7, 8].includes(metadata.orientation);
   const width = swapsAxes ? metadata.height : metadata.width;
   const height = swapsAxes ? metadata.width : metadata.height;
-  const imageInput = await imageInputForSharp(sourcePath);
+  const imageInput = await imageInputForSharp(sourcePath, metadata.format);
   const widths = targetWidths.filter((targetWidth) => targetWidth <= width);
   if (widths.length === 0) widths.push(width);
 
@@ -403,7 +413,7 @@ async function generateView(
       const fingerprint = createHash('sha256').update(data).digest('hex').slice(0, 10);
       const extension = format === 'jpeg' ? 'jpg' : format;
       const filename = `${source.id}-${info.width}-${fingerprint}.${extension}`;
-      const outputDirectory = path.join(generatedPublicRoot, artwork.category, artwork.slug);
+      const outputDirectory = path.join(generatedPublicRoot, category, artwork.slug);
       const outputPath = path.join(outputDirectory, filename);
       await mkdir(outputDirectory, { recursive: true });
       await writeFile(outputPath, data);
@@ -440,10 +450,10 @@ async function buildManifest(
   const publishedArtworks = artworks.filter(({ record }) => record.published !== false);
   const manifest: ArtworkPiece[] = [];
   const cache: ArtworkMediaCache = {};
-  for (const { record, directory } of publishedArtworks) {
+  for (const { record, category, directory } of publishedArtworks) {
     const views: ArtworkView[] = [];
     for (const view of record.views) {
-      const key = viewCacheKey(record, view);
+      const key = viewCacheKey(category, record, view);
       const sourcePath = path.resolve(directory, view.source);
       const sourceHash = createHash('sha256').update(await readFile(sourcePath)).digest('hex');
       const cachedBySource = Object.values(previousCache).find((entry) =>
@@ -451,6 +461,7 @@ async function buildManifest(
       const cached = previousCache[key]?.sourceHash === sourceHash ? previousCache[key] : cachedBySource;
       const generated = await generateView(
         view,
+        category,
         record,
         directory,
         sourceHash,
@@ -461,8 +472,7 @@ async function buildManifest(
     }
     manifest.push({
       slug: record.slug,
-      category: record.category,
-      order: record.order,
+      category,
       primaryView: record.primaryView,
       views,
       ...(record.title === undefined ? {} : { title: record.title }),
@@ -506,12 +516,12 @@ async function seedCacheFromCurrentManifest(artworks: SourceArtwork[]): Promise<
   const existingManifest = rawManifest as ArtworkPiece[];
   const cache: ArtworkMediaCache = {};
 
-  for (const { record, directory } of artworks) {
+  for (const { record, category, directory } of artworks) {
     if (record.published === false) continue;
     const generatedArtwork = existingManifest.find((entry) =>
-      entry.category === record.category && entry.slug === record.slug);
+      entry.category === category && entry.slug === record.slug);
     if (generatedArtwork === undefined) {
-      throw new Error(`No generated images found for ${record.category}/${record.slug}; run the full image build.`);
+      throw new Error(`No generated images found for ${category}/${record.slug}; run the full image build.`);
     }
 
     for (const view of record.views) {
@@ -523,7 +533,7 @@ async function seedCacheFromCurrentManifest(artworks: SourceArtwork[]): Promise<
       if (!(await cachedViewIsUsable(cacheEntry, sourceHash))) {
         throw new Error(`Generated files are incomplete for ${record.slug}/${view.id}.`);
       }
-      cache[viewCacheKey(record, view)] = cacheEntry;
+      cache[viewCacheKey(category, record, view)] = cacheEntry;
     }
   }
 

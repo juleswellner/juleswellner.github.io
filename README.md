@@ -10,8 +10,6 @@ To add a piece, create a folder such as `artwork-source/sculpture/my-piece/`, pl
 
 ```json
 {
-  "category": "sculpture",
-  "order": 9,
   "title": "Optional title",
   "date": "2025-01-01",
   "description": "Optional description.",
@@ -19,7 +17,7 @@ To add a piece, create a folder such as `artwork-source/sculpture/my-piece/`, pl
 }
 ```
 
-The piece directory name is its slug; do not add a `slug` property. Omit `title`, `date`, and `description` when they are unknown. The optional `date` uses `YYYY-MM-DD` format; only its year appears beside the title in the gallery caption. If `date` is omitted, the build reads `DateTimeOriginal`, `CreateDate`, or `ModifyDate` from the primary image's EXIF metadata, then checks other views in order if needed, and writes the inferred date into `artwork.json`. Existing dates are preserved. `primaryView` names the primary image file beside `artwork.json`. The build discovers all images in the piece folder, puts the primary image first, and sorts the remaining views by filename. JPEG, PNG, WebP, AVIF, and TIFF originals are processed by Sharp; HEIC/HEIF originals are decoded with `heic-convert` before generating the same delivery formats. The description supplies the primary image's alt text; other views use empty alt text. Set the piece to `"published": false` to retain its images without generating or displaying them. Run `npm run artwork:validate` to check metadata and source files; `npm run dev` and `npm run build` prepare the generated image files automatically. The build uses 400w, 800w, 1400w, and 2400w targets without enlarging smaller originals.
+The piece directory name is its slug, and the parent directory supplies its category; do not add `slug`, `category`, or `order` properties. Pieces are displayed in reverse chronological order by `date`; ties sort by slug, and pieces without an EXIF date appear last. Omit `title`, `date`, and `description` when they are unknown. The optional `date` uses `YYYY-MM-DD` format; only its year appears beside the title in the gallery caption. If `date` is omitted, the build reads `DateTimeOriginal`, `CreateDate`, or `ModifyDate` from the primary image's EXIF metadata, then checks other views in order if needed, and writes the inferred date into `artwork.json`. Existing dates are preserved. `primaryView` names the primary image file beside `artwork.json`. The build discovers all images in the piece folder, puts the primary image first, and sorts the remaining views by filename. JPEG, PNG, WebP, AVIF, and TIFF originals are processed by Sharp; HEIC/HEIF originals are decoded with `heic-convert` before generating the same delivery formats. Derived files include the portfolio copyright metadata but do not copy source GPS/location metadata. The description supplies the primary image's alt text; other views use empty alt text. Set the piece to `"published": false` to retain its images without generating or displaying them. Run `npm run artwork:validate` to check metadata and source files; `npm run dev` and `npm run build` prepare the generated image files automatically. The build uses 400w, 800w, 1400w, and 2400w targets without enlarging smaller originals.
 
 ## Local development
 

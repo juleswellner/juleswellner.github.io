@@ -16,8 +16,6 @@ export interface ArtworkSourceView {
 
 export interface ArtworkSourceRecord {
   slug: string;
-  category: ArtworkCategory;
-  order: number;
   title?: string;
   description?: string;
   date?: string;
@@ -47,7 +45,6 @@ export interface ArtworkView {
 export interface ArtworkPiece {
   slug: string;
   category: ArtworkCategory;
-  order: number;
   title?: string;
   description?: string;
   date?: string;
