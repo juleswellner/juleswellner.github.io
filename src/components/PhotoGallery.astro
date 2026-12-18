@@ -184,20 +184,37 @@ const largestJpeg = (view: ArtworkView) =>
 </script>
 
 <style is:global>
+  .pswp__button--close {
+    width: 56px;
+    height: 56px;
+    margin: 2px 8px;
+    border-radius: 50%;
+    background: #000 !important;
+  }
+
+  .pswp__button--close .pswp__icn {
+    top: 9px;
+    left: 9px;
+    width: 38px;
+    height: 38px;
+  }
+
   .pswp__artwork-description {
     position: fixed;
     right: max(20px, env(safe-area-inset-right));
-    bottom: max(20px, env(safe-area-inset-bottom));
+    bottom: max(44px, calc(env(safe-area-inset-bottom) + 24px));
     left: max(20px, env(safe-area-inset-left));
     z-index: 10;
-    max-height: 96px;
+    max-height: 112px;
     overflow-y: auto;
+    padding: 14px 18px;
+    border-radius: 8px;
+    background: #000;
     color: white;
     font-size: 16px;
     font-weight: 500;
     line-height: 1.5;
     text-align: center;
-    text-shadow: 0 1px 4px rgb(0 0 0 / 90%);
     pointer-events: none;
   }
 
