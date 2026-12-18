@@ -93,6 +93,7 @@ const largestJpeg = (view: ArtworkView) =>
     pswpModule: () => import('photoswipe'),
     showHideAnimationType: 'zoom',
     indexIndicatorSep: '/',
+    tapAction: false,
     paddingFn: (_viewportSize, itemData) => {
       const hasDescription = Boolean(
         itemData.element?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.artworkDescription,
