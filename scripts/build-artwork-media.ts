@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdir, readFile, rm, stat, writeFile, mkdir } from 'node:fs/promises';
+import { copyFile, readdir, readFile, rm, stat, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import convertHeic from 'heic-convert';
 import { parse as parseExif } from 'exifr';
@@ -542,6 +542,10 @@ async function run(): Promise<void> {
   if (command === 'cache') return seedCacheFromCurrentManifest(artworks);
 
   await mkdir(generatedDataDirectory, { recursive: true });
+  // Let Vite fingerprint the CSS font URLs while preserving the original public paths.
+  for (const font of ['GeistVF.woff', 'GeistMonoVF.woff']) {
+    await copyFile(path.join(projectRoot, 'public', 'fonts', font), path.join(generatedDataDirectory, font));
+  }
   const previousCache = await readMediaCache();
   const { manifest, cache } = await buildManifest(artworks, previousCache);
   const heroes: Record<string, ArtworkView> = {};
