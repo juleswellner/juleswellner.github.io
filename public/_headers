@@ -1,2 +1,8 @@
 /generated/artwork/*
   Cache-Control: public, max-age=31536000, immutable
+
+https://juleswellner-astro-preview.pierre-312.workers.dev/*
+  X-Robots-Tag: noindex
+
+https://juleswellner-production.pierre-312.workers.dev/*
+  X-Robots-Tag: noindex

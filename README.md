@@ -45,3 +45,11 @@ npm run deploy:preview
 
 The preview is served at `https://juleswellner-astro-preview.pierre-312.workers.dev`. It is publicly reachable and does not use the production domain.
 
+
+## Production
+
+Follow [the cutover runbook](PRODUCTION_CUTOVER.md) before publishing.
+`npm run deploy:production` targets only `juleswellner-production`. This
+command becomes a live release once the domain is attached. Git pushes do
+not publish the Astro build. Use `npm run build` to include the postbuild
+legacy redirects and sitemap in the release directory.

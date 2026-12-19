@@ -9,7 +9,9 @@
     "dev": "astro dev",
     "prebuild": "npm run artwork:build",
     "build": "astro build",
+    "postbuild": "tsx scripts/prepare-static-assets.ts",
     "preview": "astro preview",
+    "deploy:production": "npm run build && wrangler deploy --config dist/server/wrangler.json --name juleswellner-production",
     "deploy:preview": "npm run build && wrangler deploy --config dist/server/wrangler.json --name juleswellner-astro-preview"
   },
   "devDependencies": {

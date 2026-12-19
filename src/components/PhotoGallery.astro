@@ -275,7 +275,8 @@ const largestJpeg = (view: ArtworkView) =>
   let viewerHistoryActive = false;
   let handlingPopState = false;
 
-  lightbox.on('beforeOpen', () => {
+  // PhotoSwipe creates currSlide between beforeOpen and afterInit.
+  lightbox.on('afterInit', () => {
     const currentSlide = lightbox.pswp?.currSlide;
     const galleryLink = currentSlide?.data.element;
     const artworkSlug = galleryLink?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.artworkGallery;

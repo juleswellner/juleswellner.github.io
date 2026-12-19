@@ -1,6 +1,5 @@
 ---
 import '../styles/global.css';
-import Favicon from '../components/Favicon.astro';
 
 interface Props {
   title?: string;
@@ -22,7 +21,8 @@ const currentYear = new Date().getFullYear();
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
-    <Favicon />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <script>
       import { startAnalytics } from '../analytics';
       startAnalytics();

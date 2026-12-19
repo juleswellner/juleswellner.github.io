@@ -1,6 +1,5 @@
 ---
 import '../styles/global.css';
-import Favicon from '../components/Favicon.astro';
 
 export const prerender = true;
 export function getStaticPaths() {
@@ -15,7 +14,6 @@ const disable = Astro.params.preference === 'off';
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
-    <Favicon />
     <title>Analytics preference | Jules Wellner</title>
   </head>
   <body class="bg-black text-white">

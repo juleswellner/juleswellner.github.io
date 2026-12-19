@@ -1,6 +1,8 @@
 # Jules Wellner Portfolio Migration Plan
 
-## Current status
+See [the production cutover runbook](PRODUCTION_CUTOVER.md) for current launch steps. The following is the historical migration record.
+
+## Preview status at migration
 
 **The Astro rebuild and Next.js cleanup are complete for the preview.** The preview was reviewed and approved by Jules on 2026-12-16 and redeployed with a structured artwork catalog and responsive image derivatives on 2026-12-17. Package scripts and dependencies use Astro, TypeScript, Tailwind CSS, and `@astrojs/cloudflare`; no Next.js source, configuration, generated build output, or dependencies remain in the working tree. Original artwork images are preserved under `artwork-source/`; generated derivatives are ignored by Git. The mobile feed, perspective viewer, and production cutover remain in progress.
 

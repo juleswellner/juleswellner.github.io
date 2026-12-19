@@ -1,3 +1,4 @@
+import { viewIdFromSource } from './view-id';
 import { createHash } from 'node:crypto';
 import { copyFile, readdir, readFile, rm, stat, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -171,15 +172,6 @@ async function findSourceImages(directory: string): Promise<string[]> {
       : [];
   }));
   return matches.flat();
-}
-
-function viewIdFromSource(source: string): string {
-  return path.basename(source)
-    .toLowerCase()
-    .replace(/\./g, '-')
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
 }
 
 async function dateFromImage(sourcePath: string): Promise<string | undefined> {
