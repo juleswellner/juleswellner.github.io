@@ -165,13 +165,7 @@ const largestJpeg = (view: ArtworkView) =>
         element.setAttribute('aria-live', 'polite');
 
         const title = document.createElement('span');
-        // Match px-3, sm:px-6, max-w-3xl and the 80vh object-contain limit.
-      const heightLimitedWidth = (80 * primaryView.width / primaryView.height).toFixed(3);
-      const sizes = [
-        `(min-width: 640px) min(48rem, 100vw - 3rem, ${heightLimitedWidth}vh)`,
-        `min(100vw - 1.5rem, ${heightLimitedWidth}vh)`,
-      ].join(', ');
-      const year = document.createElement('span');
+        const year = document.createElement('span');
         year.className = 'pswp__artwork-year';
         element.replaceChildren(title, year);
 
@@ -302,6 +296,11 @@ const largestJpeg = (view: ArtworkView) =>
 </script>
 
 <style is:global>
+  [data-artwork-gallery] > a,
+  [data-artwork-gallery] picture {
+    -webkit-touch-callout: none;
+  }
+
   .pswp__button--close {
     width: 56px;
     height: 56px;
