@@ -7,3 +7,45 @@ Very short visits can be lost. Use a single canonical hostname for session attri
 In Admin → Data streams → Web → Enhanced measurement → Page views, turn off
 page changes based on browser history events. Keep page loads enabled so viewer
 history changes do not inflate page counts.
+
+## Configure reporting
+
+1. In Admin → Data display → Custom definitions, create [event-scoped dimensions](https://support.google.com/analytics/answer/14239696)
+   for the parameters you will group by. Start with `artwork_slug`, `artwork_category`,
+   `last_artwork`, `explored`, `vital_name`, `vital_rating` and `image_context`.
+   Optional breakdowns include `artwork_title`, `artwork_year`, `feed_position`,
+   `view_count`, `view_number`, `depth_percent`, `orientation` and `destination`.
+2. Add [custom metrics](https://support.google.com/analytics/answer/14239619)
+   for `viewing_ms`, `first_open_ms`, `opening_ms` (milliseconds), `views_seen`
+   and `vital_value` (standard). Report each vital separately. LCP and INP use
+   milliseconds and CLS is unitless. Do not sum scores to assess performance.
+3. In Admin → Data display → Events, [mark contact events as key events](https://support.google.com/analytics/answer/13128484)
+   if desired. Use `contact_email_click`, `contact_phone_click` and `contact_sms_click`.
+   These represent intent only. Attribution uses the last opened category/slug
+   stored in this tab on this origin. It may be absent when storage is blocked.
+4. After deployment, connect Tag Assistant to production and check GA4 DebugView.
+   Confirm one page view per page load. Open a multi-angle work, swipe, zoom,
+   return to the first angle and close. Check the sequence below and ensure
+   neither contact addresses nor numbers appear in event parameters. Review
+   Enhanced Measurement outbound clicks and redact contact URLs if necessary.
+
+## Build reports in Explore
+
+- **Artwork interest** — Free form, rows by category and slug, columns by event
+  name, values Total users. Compare users with `artwork_open` to users with
+  `artwork_impression`. Impressions count once per page at 50% image visibility
+  or on opening. Repeat opens count separately. Use a funnel for ordered steps.
+- **Inspection** — `artwork_swipe` covers any slide change including arrows.
+  `artwork_zoom` fires once per angle per opening above 105% of initial zoom.
+  `artwork_complete` fires once when all angles of a multi-angle work have been seen.
+  Filter `artwork_close` by `explored` to compare single-angle and multi-angle visits.
+  Divide total viewing milliseconds by close count for mean foreground viewing time.
+- **Discovery** — Compare `feed_depth` at 25/50/75/100% of document height with
+  `feed_exit` (last artwork seen on page departure). `first_open_ms` is time since
+  navigation on the first open. Compare `menu_open` with `menu_select` by destination.
+  About links emit `pottery_link_click`, `tile_link_click` and `artist_reference_click`.
+- **Contact** — Filter by the three contact event names and group by `last_artwork`.
+  Treat missing attribution as unknown. Page exit and immediate navigation can lose events.
+- **Performance** — Break down `web_vital` by name, rating, page and device.
+  Compare `gallery_ready` opening time (click to loaded image and finished animation)
+  with `image_error` counts by context. Abandoned opens have no ready time.

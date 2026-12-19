@@ -26,6 +26,7 @@ export function startAnalytics() {
   if (!enabled) return;
   gtag('js', new Date());
   gtag('config', measurementId);
+  observePerformance();
 
   document.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return;
@@ -68,6 +69,12 @@ function artworkFields(element: HTMLElement) {
 
 export function observeGallery(lightbox: PhotoSwipeLightbox) {
   if (!enabled) return;
+  let clickedAt: number | undefined;
+  document.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('[data-artwork-gallery] a')) {
+      clickedAt = performance.now();
+    }
+  }, true);
   let lastVisible: HTMLElement | undefined;
   let firstOpen = true;
   let nextDepth = 25;
@@ -117,6 +124,23 @@ export function observeGallery(lightbox: PhotoSwipeLightbox) {
   const zoomed = new Set<number>();
   const slideFields = () => ({ ...active, view_number: index + 1 });
 
+  function reportReady() {
+    const viewer = lightbox.pswp;
+    const image = viewer?.currSlide?.content.element;
+    if (!active || clickedAt === undefined || !viewer?.opener.isOpen ||
+        !(image instanceof HTMLImageElement) || !image.complete || !image.naturalWidth) return;
+    track('gallery_ready', { ...slideFields(), opening_ms: Math.round(performance.now() - clickedAt) });
+    clickedAt = undefined;
+  }
+  lightbox.on('openingAnimationEnd', reportReady);
+  lightbox.on('loadComplete', reportReady);
+  lightbox.on('loadError', ({ content }) => {
+    const card = content.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
+    track('image_error', {
+      ...(card ? artworkFields(card) : {}), image_context: 'viewer', view_number: content.index + 1,
+    });
+  });
+
   lightbox.on('afterInit', () => {
     const viewer = lightbox.pswp;
     const card = viewer?.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
@@ -134,6 +158,7 @@ export function observeGallery(lightbox: PhotoSwipeLightbox) {
       ...(firstOpen ? { first_open_ms: Math.round(performance.now()) } : {}),
     });
     firstOpen = false;
+    reportReady();
     try {
       sessionStorage.setItem('lastArtwork', `${active.artwork_category}/${active.artwork_slug}`);
     } catch { /* Contact clicks still work without attribution. */ }
@@ -142,6 +167,7 @@ export function observeGallery(lightbox: PhotoSwipeLightbox) {
   lightbox.on('change', () => {
     const next = lightbox.pswp?.currIndex;
     if (!active || next === undefined || index === next) return;
+    clickedAt = undefined;
     index = next;
     track('artwork_swipe', slideFields());
     if (visited.has(index)) return;
@@ -181,4 +207,34 @@ export function observeGallery(lightbox: PhotoSwipeLightbox) {
     if (lastVisible) track('feed_exit', artworkFields(lastVisible));
     if (!event.persisted) finish();
   });
+}
+
+function observePerformance() {
+  function imageFailed(image: HTMLImageElement) {
+    const card = image.closest<HTMLElement>('[data-artwork-gallery]');
+    if (!image.closest('main')) return;
+    track('image_error', card
+      ? { ...artworkFields(card), image_context: 'feed' }
+      : { image_context: 'page' });
+  }
+  document.addEventListener('error', event => {
+    if (event.target instanceof HTMLImageElement) imageFailed(event.target);
+  }, true);
+  // A hero may have finished loading before this module ran.
+  document.querySelectorAll<HTMLImageElement>('main img').forEach(image => {
+    if (image.complete && image.currentSrc && !image.naturalWidth) imageFailed(image);
+  });
+
+  void import('web-vitals').then(({ onCLS, onINP, onLCP }) => {
+    function report(metric: { name: string; rating: string; value: number }) {
+      track('web_vital', {
+        vital_name: metric.name,
+        vital_rating: metric.rating,
+        vital_value: Number(metric.value.toFixed(4)),
+      });
+    }
+    onCLS(report);
+    onINP(report);
+    onLCP(report);
+  }).catch(() => { /* Optional telemetry must not interrupt the page. */ });
 }
