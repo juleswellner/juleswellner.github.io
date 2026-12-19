@@ -61,8 +61,8 @@ const largestJpeg = (view: ArtworkView) =>
                   {artwork.views.map((_, viewIndex) => (
                     <span
                       class:list={[
-                        'h-1.5 rounded-full',
-                        viewIndex === 0 ? 'w-3.5 bg-white' : 'w-1.5 bg-white/60',
+                        'h-1.5 w-1.5 rounded-full',
+                        viewIndex === 0 ? 'bg-white' : 'bg-white/40',
                       ]}
                     />
                   ))}
@@ -352,11 +352,10 @@ const largestJpeg = (view: ArtworkView) =>
     width: 6px;
     height: 6px;
     border-radius: 9999px;
-    background: rgb(255 255 255 / 60%);
+    background: rgb(255 255 255 / 40%);
   }
 
   .pswp__view-dot--active {
-    width: 14px;
     background: #fff;
   }
 
