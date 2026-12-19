@@ -8,6 +8,34 @@ In Admin → Data streams → Web → Enhanced measurement → Page views, turn 
 page changes based on browser history events. Keep page loads enabled so viewer
 history changes do not inflate page counts.
 
+## Local OAuth setup
+
+Use Node 24 on the Linux desktop. In one Google Cloud project enable the
+[Analytics Admin API](https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com)
+and [Analytics Data API](https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com).
+Create a [Desktop app OAuth client](https://console.cloud.google.com/auth/clients)
+and download the JSON outside the repository. For an external app in testing,
+include the Analytics account as a test user. Use an account with Editor access.
+
+Run these commands separately from the repository root. Replace the sample
+filename. Login opens Google's consent screen and stores the refresh token
+and client credentials in `~/.config/juleswellner-ga4/oauth.json` (mode 0600).
+Keep both JSON files private. Repeat login if Google expires the authorization.
+
+```sh
+node scripts/ga4.mjs login ~/Downloads/client_secret_EXAMPLE.json
+node scripts/ga4.mjs preview
+node scripts/ga4.mjs apply
+node scripts/ga4.mjs preview
+node scripts/ga4.mjs report
+```
+
+Preview checks the stream ID and lists pending writes. Apply creates missing
+definitions and key events and updates only the listed enhanced measurement
+fields. Definitions and key events are property-wide. Existing entries are
+preserved. If interrupted, preview again before resuming. Report lists event
+counts and users for the last 28 complete days. Explorations are separate.
+
 ## Configure reporting
 
 1. In Admin → Data display → Custom definitions, create [event-scoped dimensions](https://support.google.com/analytics/answer/14239696)
