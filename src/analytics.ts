@@ -68,8 +68,31 @@ function artworkFields(element: HTMLElement) {
 
 export function observeGallery(lightbox: PhotoSwipeLightbox) {
   if (!enabled) return;
+  let lastVisible: HTMLElement | undefined;
+  let firstOpen = true;
+  let nextDepth = 25;
+  let pending = false;
+  const measureDepth = () => {
+    pending = false;
+    if (document.hidden || lightbox.pswp) return;
+    const depth = (scrollY + innerHeight + 1) / document.documentElement.scrollHeight;
+    while (nextDepth <= 100 && depth >= nextDepth / 100) {
+      track('feed_depth', { depth_percent: nextDepth });
+      nextDepth += 25;
+    }
+  };
+  function queueDepth() {
+    if (pending || nextDepth > 100) return;
+    pending = true;
+    requestAnimationFrame(measureDepth);
+  }
+  window.addEventListener('scroll', queueDepth, { passive: true });
+  window.addEventListener('resize', queueDepth);
+  queueDepth();
+
   const seen = new Set<HTMLElement>();
   function impression(card: HTMLElement) {
+    lastVisible = card;
     if (seen.has(card)) return;
     seen.add(card);
     track('artwork_impression', artworkFields(card));
@@ -106,7 +129,11 @@ export function observeGallery(lightbox: PhotoSwipeLightbox) {
     zoomed.clear();
     elapsed = 0;
     visibleSince = document.hidden ? 0 : performance.now();
-    track('artwork_open', slideFields());
+    track('artwork_open', {
+      ...slideFields(),
+      ...(firstOpen ? { first_open_ms: Math.round(performance.now()) } : {}),
+    });
+    firstOpen = false;
     try {
       sessionStorage.setItem('lastArtwork', `${active.artwork_category}/${active.artwork_slug}`);
     } catch { /* Contact clicks still work without attribution. */ }
@@ -151,6 +178,7 @@ export function observeGallery(lightbox: PhotoSwipeLightbox) {
   }
   lightbox.on('close', finish);
   window.addEventListener('pagehide', event => {
+    if (lastVisible) track('feed_exit', artworkFields(lastVisible));
     if (!event.persisted) finish();
   });
 }

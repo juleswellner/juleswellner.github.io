@@ -63,6 +63,8 @@ const currentYear = new Date().getFullYear();
     </nav>
 
     <script>
+      import { track } from '../analytics';
+
       const navigation = document.querySelector<HTMLElement>('#site-navigation');
       const menuButton = document.querySelector<HTMLButtonElement>('#site-menu-toggle');
       const menu = document.querySelector<HTMLDivElement>('#site-menu');
@@ -71,6 +73,7 @@ const currentYear = new Date().getFullYear();
 
       if (navigation && menuButton && menu && menuIcon && closeIcon) {
         const setMenuOpen = (isOpen: boolean) => {
+          if (isOpen) track('menu_open');
           menu.hidden = !isOpen;
           menuButton.setAttribute('aria-expanded', String(isOpen));
           menuButton.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
@@ -83,7 +86,10 @@ const currentYear = new Date().getFullYear();
         });
 
         navigation.addEventListener('click', (event) => {
-          if (event.target instanceof HTMLAnchorElement) setMenuOpen(false);
+          if (event.target instanceof HTMLAnchorElement) {
+            track('menu_select', { destination: event.target.pathname });
+            setMenuOpen(false);
+          }
         });
 
         document.addEventListener('click', (event) => {
