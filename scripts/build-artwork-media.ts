@@ -372,8 +372,7 @@ async function readMediaCache(): Promise<ArtworkMediaCache> {
 
 async function generateView(
   source: ArtworkSourceView,
-  category: ArtworkCategory,
-  artwork: ArtworkSourceRecord,
+  outputDirectory: string,
   artworkDirectory: string,
   sourceHash: string,
   cached: CachedArtworkView | undefined,
@@ -405,7 +404,6 @@ async function generateView(
       const fingerprint = createHash('sha256').update(data).digest('hex').slice(0, 10);
       const extension = format === 'jpeg' ? 'jpg' : format;
       const filename = `${source.id}-${info.width}-${fingerprint}.${extension}`;
-      const outputDirectory = path.join(generatedPublicRoot, category, artwork.slug);
       const outputPath = path.join(outputDirectory, filename);
       await mkdir(outputDirectory, { recursive: true });
       await writeFile(outputPath, data);
@@ -453,8 +451,7 @@ async function buildManifest(
       const cached = previousCache[key]?.sourceHash === sourceHash ? previousCache[key] : cachedBySource;
       const generated = await generateView(
         view,
-        category,
-        record,
+        path.join(generatedPublicRoot, category, record.slug),
         directory,
         sourceHash,
         cached,
@@ -478,13 +475,11 @@ async function buildManifest(
   return { manifest, cache };
 }
 
-async function removeStaleGeneratedFiles(manifest: ArtworkPiece[]): Promise<void> {
+async function removeStaleGeneratedFiles(views: ArtworkView[]): Promise<void> {
   const expectedUrls = new Set<string>();
-  for (const artwork of manifest) {
-    for (const view of artwork.views) {
-      for (const format of outputFormats) {
-        for (const image of view.variants[format]) expectedUrls.add(image.src);
-      }
+  for (const view of views) {
+    for (const format of outputFormats) {
+      for (const image of view.variants[format]) expectedUrls.add(image.src);
     }
   }
 
@@ -549,6 +544,20 @@ async function run(): Promise<void> {
   await mkdir(generatedDataDirectory, { recursive: true });
   const previousCache = await readMediaCache();
   const { manifest, cache } = await buildManifest(artworks, previousCache);
+  const heroes: Record<string, ArtworkView> = {};
+  const publicDir = path.join(projectRoot, 'public');
+  for (const source of [
+    { id: 'about', source: 'jules-portrait.jpg', alt: 'Jules Wellner' },
+    { id: 'tile', source: 'IMG_8314.jpg', alt: 'Tile installation' },
+  ]) {
+    const key = `heroes/${source.id}`;
+    const hash = createHash('sha256').update(await readFile(path.join(publicDir, source.source))).digest('hex');
+    cache[key] = await generateView(
+      source, path.join(generatedPublicRoot, 'heroes'), publicDir, hash, previousCache[key],
+    );
+    heroes[source.id] = cache[key].view;
+  }
+  await writeFile(path.join(generatedDataDirectory, 'heroes.json'), JSON.stringify(heroes, null, 2));
   const generatedModule = [
     "import type { ArtworkPiece } from '../data/artwork-types';",
     '',
@@ -557,7 +566,7 @@ async function run(): Promise<void> {
   ].join('\n');
   await writeFile(generatedManifestPath, generatedModule, 'utf8');
   await writeFile(generatedCachePath, JSON.stringify(cache, null, 2), 'utf8');
-  await removeStaleGeneratedFiles(manifest);
+  await removeStaleGeneratedFiles([...manifest.flatMap((piece) => piece.views), ...Object.values(heroes)]);
 
   const generatedViewCount = manifest.reduce((sum, artwork) => sum + artwork.views.length, 0);
   const reusedCount = Object.keys(previousCache).filter((key) => key in cache).length;

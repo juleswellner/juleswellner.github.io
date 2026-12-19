@@ -1,4 +1,6 @@
 ---
+import HeroPhoto from '../components/HeroPhoto.astro';
+import heroes from '../generated/heroes.json';
 import BaseLayout from '../layouts/BaseLayout.astro';
 
 export const prerender = true;
@@ -7,14 +9,7 @@ export const prerender = true;
 <BaseLayout title="Tile | Jules Wellner">
   <div class="relative flex h-screen w-screen flex-col items-center">
     <div class="relative h-full w-full min-w-full">
-      <img
-        src="/IMG_8314.jpg"
-        alt="Tile installation"
-        width="4032"
-        height="3024"
-        fetchpriority="high"
-        class="absolute left-0 top-0 h-full w-full object-cover object-right"
-      />
+      <HeroPhoto view={heroes.tile} alignRight />
     </div>
 
     <div class="absolute inset-0 grid min-h-screen grid-rows-[60px_1fr_60px] items-end justify-items-center gap-16 p-8 pb-20 sm:p-20">
