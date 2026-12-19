@@ -20,6 +20,12 @@ const largestJpeg = (view: ArtworkView) =>
   <div class="flex flex-col gap-10">
     {artworks.map((artwork, artworkIndex) => {
       const primaryView = artwork.views[0];
+      // Match px-3, sm:px-6, max-w-3xl and the 80vh object-contain limit.
+      const heightLimitedWidth = (80 * primaryView.width / primaryView.height).toFixed(3);
+      const sizes = [
+        `(min-width: 640px) min(48rem, 100vw - 3rem, ${heightLimitedWidth}vh)`,
+        `min(100vw - 1.5rem, ${heightLimitedWidth}vh)`,
+      ].join(', ');
       const year = artwork.date?.slice(0, 4);
 
       return (
@@ -40,13 +46,13 @@ const largestJpeg = (view: ArtworkView) =>
             aria-label={`View ${artwork.title ?? 'artwork'}${artwork.views.length > 1 ? `, ${artwork.views.length} views` : ''}`}
           >
             <picture class="block">
-              <source type="image/avif" srcset={srcSet(primaryView.variants.avif)} sizes="(max-width: 768px) 100vw, 768px" />
-              <source type="image/webp" srcset={srcSet(primaryView.variants.webp)} sizes="(max-width: 768px) 100vw, 768px" />
+              <source type="image/avif" srcset={srcSet(primaryView.variants.avif)} sizes={sizes} />
+              <source type="image/webp" srcset={srcSet(primaryView.variants.webp)} sizes={sizes} />
               <img
                 class="mx-auto block h-auto max-h-[80vh] w-full object-contain"
                 src={primaryView.fallbackSrc}
                 srcset={srcSet(primaryView.variants.jpeg)}
-                sizes="(max-width: 768px) 100vw, 768px"
+                sizes={sizes}
                 alt={primaryView.alt || artwork.description || artwork.title || 'Sculpture artwork'}
                 width={primaryView.width}
                 height={primaryView.height}
@@ -159,7 +165,13 @@ const largestJpeg = (view: ArtworkView) =>
         element.setAttribute('aria-live', 'polite');
 
         const title = document.createElement('span');
-        const year = document.createElement('span');
+        // Match px-3, sm:px-6, max-w-3xl and the 80vh object-contain limit.
+      const heightLimitedWidth = (80 * primaryView.width / primaryView.height).toFixed(3);
+      const sizes = [
+        `(min-width: 640px) min(48rem, 100vw - 3rem, ${heightLimitedWidth}vh)`,
+        `min(100vw - 1.5rem, ${heightLimitedWidth}vh)`,
+      ].join(', ');
+      const year = document.createElement('span');
         year.className = 'pswp__artwork-year';
         element.replaceChildren(title, year);
 
