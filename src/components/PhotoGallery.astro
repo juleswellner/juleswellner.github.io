@@ -26,6 +26,8 @@ const largestJpeg = (view: ArtworkView) =>
         <section
           class="mx-auto w-full max-w-3xl"
           data-artwork-gallery={artwork.slug}
+          data-artwork-title={artwork.title ?? artwork.slug.replaceAll('-', ' ')}
+          data-artwork-year={year ?? ''}
           data-artwork-description={artwork.description ?? ''}
           aria-labelledby={`title-${artwork.slug}`}
         >
@@ -52,8 +54,18 @@ const largestJpeg = (view: ArtworkView) =>
                 fetchpriority={artworkIndex === 0 ? 'high' : 'auto'}
               />
               {artwork.views.length > 1 && (
-                <span class="absolute bottom-3 right-3 rounded-full bg-black/75 px-3 py-1 text-xs text-white">
-                  {artwork.views.length} views
+                <span
+                  class="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/60 px-2.5 py-2"
+                  aria-hidden="true"
+                >
+                  {artwork.views.map((_, viewIndex) => (
+                    <span
+                      class:list={[
+                        'h-1.5 rounded-full',
+                        viewIndex === 0 ? 'w-3.5 bg-white' : 'w-1.5 bg-white/60',
+                      ]}
+                    />
+                  ))}
                 </span>
               )}
             </picture>
@@ -92,13 +104,13 @@ const largestJpeg = (view: ArtworkView) =>
     children: 'a',
     pswpModule: () => import('photoswipe'),
     showHideAnimationType: 'zoom',
-    indexIndicatorSep: '/',
+    counter: false,
     tapAction: false,
     paddingFn: (_viewportSize, itemData) => {
       const hasDescription = Boolean(
         itemData.element?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.artworkDescription,
       );
-      return { top: 0, bottom: hasDescription ? 120 : 0, left: 0, right: 0 };
+      return { top: 0, bottom: hasDescription ? 180 : 64, left: 0, right: 0 };
     },
   });
 
@@ -120,40 +132,116 @@ const largestJpeg = (view: ArtworkView) =>
         photoSwipe.on('change', updateDescription);
       },
     });
+
+    lightbox.pswp?.ui.registerElement({
+      name: 'artwork-meta',
+      appendTo: 'root',
+      onInit: (element, photoSwipe) => {
+        element.classList.add('pswp__artwork-meta');
+        element.setAttribute('aria-live', 'polite');
+
+        const title = document.createElement('span');
+        const year = document.createElement('span');
+        year.className = 'pswp__artwork-year';
+        element.replaceChildren(title, year);
+
+        const updateMeta = () => {
+          const gallery = photoSwipe.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
+          title.textContent = gallery?.dataset.artworkTitle ?? '';
+          year.textContent = gallery?.dataset.artworkYear ?? '';
+          year.hidden = !year.textContent;
+          element.hidden = !title.textContent;
+        };
+
+        updateMeta();
+        photoSwipe.on('change', updateMeta);
+      },
+    });
+
+    lightbox.pswp?.ui.registerElement({
+      name: 'view-dots',
+      appendTo: 'root',
+      onInit: (element, photoSwipe) => {
+        element.classList.add('pswp__view-dots-indicator');
+        element.setAttribute('role', 'img');
+
+        const updateDots = () => {
+          const count = photoSwipe.getNumItems();
+          const currentIndex = photoSwipe.currIndex;
+          element.hidden = count < 2;
+          element.setAttribute('aria-label', `Photo ${currentIndex + 1} of ${count}`);
+          element.replaceChildren(...Array.from({ length: count }, (_, index) => {
+            const dot = document.createElement('span');
+            dot.className = 'pswp__view-dot';
+            if (index === currentIndex) dot.classList.add('pswp__view-dot--active');
+            return dot;
+          }));
+        };
+
+        updateDots();
+        photoSwipe.on('change', updateDots);
+      },
+    });
   });
 
-  let counterPositionFrame = 0;
+  let dotsPositionFrame = 0;
+  let metaPositionFrame = 0;
 
-  const positionCounter = () => {
-    cancelAnimationFrame(counterPositionFrame);
-    counterPositionFrame = requestAnimationFrame(() => {
+  const positionArtworkMeta = () => {
+    cancelAnimationFrame(metaPositionFrame);
+    metaPositionFrame = requestAnimationFrame(() => {
       const photoSwipe = lightbox.pswp;
-      const counter = photoSwipe?.element?.querySelector<HTMLElement>('.pswp__counter');
+      const meta = photoSwipe?.element?.querySelector<HTMLElement>('.pswp__artwork-meta');
       const image = photoSwipe?.currSlide?.content.element;
-      if (!counter || !(image instanceof HTMLImageElement)) return;
+      if (!meta || meta.hidden || !(image instanceof HTMLImageElement)) return;
 
       const imageBounds = image.getBoundingClientRect();
       if (!imageBounds.width || !imageBounds.height) return;
 
-      const counterBounds = counter.getBoundingClientRect();
       const inset = 12;
-      const maxLeft = window.innerWidth - counterBounds.width - inset;
-      const maxTop = window.innerHeight - counterBounds.height - inset;
-      const left = Math.min(Math.max(imageBounds.right - counterBounds.width - inset, inset), maxLeft);
-      const top = Math.min(Math.max(imageBounds.bottom - counterBounds.height - inset, inset), maxTop);
-
-      counter.style.left = `${left}px`;
-      counter.style.top = `${top}px`;
-      counter.style.right = 'auto';
-      counter.style.bottom = 'auto';
+      const left = Math.max(inset, Math.min(imageBounds.left, window.innerWidth - inset));
+      meta.style.left = `${left}px`;
+      meta.style.top = `${Math.min(imageBounds.bottom + 8, window.innerHeight - meta.offsetHeight - inset)}px`;
+      meta.style.width = `${Math.min(imageBounds.width, window.innerWidth - left - inset)}px`;
     });
   };
 
-  lightbox.on('afterInit', positionCounter);
-  lightbox.on('change', positionCounter);
-  lightbox.on('zoomPanUpdate', positionCounter);
-  lightbox.on('imageSizeChange', positionCounter);
-  window.addEventListener('resize', positionCounter);
+  const positionDots = () => {
+    cancelAnimationFrame(dotsPositionFrame);
+    dotsPositionFrame = requestAnimationFrame(() => {
+      const photoSwipe = lightbox.pswp;
+      const dots = photoSwipe?.element?.querySelector<HTMLElement>('.pswp__view-dots-indicator');
+      const image = photoSwipe?.currSlide?.content.element;
+      if (!dots || dots.hidden || !(image instanceof HTMLImageElement)) return;
+
+      const imageBounds = image.getBoundingClientRect();
+      if (!imageBounds.width || !imageBounds.height) return;
+
+      const dotsBounds = dots.getBoundingClientRect();
+      const inset = 12;
+      const maxLeft = window.innerWidth - dotsBounds.width - inset;
+      const maxTop = window.innerHeight - dotsBounds.height - inset;
+      const centeredLeft = imageBounds.left + (imageBounds.width - dotsBounds.width) / 2;
+      const left = Math.min(Math.max(centeredLeft, inset), maxLeft);
+      const top = Math.min(Math.max(imageBounds.bottom - dotsBounds.height - inset, inset), maxTop);
+
+      dots.style.left = `${left}px`;
+      dots.style.top = `${top}px`;
+      dots.style.right = 'auto';
+      dots.style.bottom = 'auto';
+    });
+  };
+
+  lightbox.on('afterInit', positionDots);
+  lightbox.on('change', positionDots);
+  lightbox.on('zoomPanUpdate', positionDots);
+  lightbox.on('imageSizeChange', positionDots);
+  window.addEventListener('resize', positionDots);
+  lightbox.on('afterInit', positionArtworkMeta);
+  lightbox.on('change', positionArtworkMeta);
+  lightbox.on('zoomPanUpdate', positionArtworkMeta);
+  lightbox.on('imageSizeChange', positionArtworkMeta);
+  window.addEventListener('resize', positionArtworkMeta);
 
   let viewerHistoryActive = false;
   let handlingPopState = false;
@@ -218,16 +306,58 @@ const largestJpeg = (view: ArtworkView) =>
     pointer-events: none;
   }
 
-  .pswp__counter {
-    position: fixed !important;
-    top: auto;
-    right: max(20px, env(safe-area-inset-right));
-    bottom: max(20px, env(safe-area-inset-bottom));
-    left: auto;
-    margin: 0;
-    padding: 0 12px;
-    border-radius: 9999px;
-    background: rgb(0 0 0 / 70%);
-    text-shadow: none;
+  .pswp__artwork-meta {
+    position: fixed;
+    z-index: 10;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 90%);
+    pointer-events: none;
   }
+
+  .pswp__artwork-meta[hidden] {
+    display: none;
+  }
+
+  .pswp__artwork-year {
+    flex: none;
+    color: rgb(255 255 255 / 70%);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .pswp__view-dots-indicator {
+    position: fixed;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 10px;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 60%);
+    pointer-events: none;
+  }
+
+  .pswp__view-dots-indicator[hidden] {
+    display: none;
+  }
+
+  .pswp__view-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 60%);
+  }
+
+  .pswp__view-dot--active {
+    width: 14px;
+    background: #fff;
+  }
+
 </style>

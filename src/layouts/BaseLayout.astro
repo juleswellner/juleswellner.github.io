@@ -10,6 +10,7 @@ const {
   title = 'Jules Wellner',
   description = 'Sculpture, Ceramics, Tile installation',
 } = Astro.props;
+const currentYear = new Date().getFullYear();
 ---
 
 <!doctype html>
@@ -36,7 +37,7 @@ const {
     </main>
 
     <footer class="gap-6 text-center text-gray-500">
-      &copy; Jules Wellner 2024, 2025
+      &copy; Jules Wellner 2024 - {currentYear}
     </footer>
 
     <nav id="site-navigation" class="fixed left-0 top-0 z-10 w-full bg-gray-800/50 py-2 text-white" aria-label="Main navigation">

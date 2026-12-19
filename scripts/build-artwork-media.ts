@@ -273,7 +273,6 @@ async function loadSourceArtworks(persistInferredDates = false): Promise<SourceA
     ids.add(identity);
   }
 
-  const referencedFiles = new Set<string>();
   for (const artwork of artworks) {
     for (const view of artwork.record.views) {
       const sourcePath = path.resolve(artwork.directory, view.source);
@@ -286,14 +285,7 @@ async function loadSourceArtworks(persistInferredDates = false): Promise<SourceA
       }
       const sourceStat = await stat(sourcePath).catch(() => undefined);
       if (!sourceStat?.isFile()) throw new Error(`${artwork.metadataPath}: source file not found: ${view.source}.`);
-      referencedFiles.add(sourcePath);
     }
-  }
-
-  const sourceImages = await findSourceImages(sourceRoot);
-  const unreferenced = sourceImages.filter((imagePath) => !referencedFiles.has(imagePath));
-  if (unreferenced.length > 0) {
-    throw new Error(`These source images are not listed in artwork metadata:\n${unreferenced.join('\n')}`);
   }
 
   return artworks.sort((left, right) => {
