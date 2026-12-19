@@ -1,7 +1,8 @@
 import type PhotoSwipeLightbox from 'photoswipe/lightbox';
+import { collectAnalytics, optedOut } from './analytics-preference';
 
 const measurementId = 'G-7VWZR5Z902';
-export const enabled = ['juleswellner.com', 'www.juleswellner.com'].includes(location.hostname);
+export const enabled = collectAnalytics;
 type Fields = Record<string, string | number>;
 
 declare global {
@@ -16,7 +17,7 @@ function gtag(..._args: unknown[]) {
 }
 
 export function track(name: string, fields: Fields = {}) {
-  if (enabled) gtag('event', name, {
+  if (enabled && !optedOut()) gtag('event', name, {
     orientation: matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape',
     ...fields,
   });
@@ -43,6 +44,7 @@ export function startAnalytics() {
 
   const schedule = () => {
     const load = () => {
+      if (optedOut()) return;
       const script = document.createElement('script');
       script.async = true;
       script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;

@@ -8,6 +8,14 @@ In Admin → Data streams → Web → Enhanced measurement → Page views, turn 
 page changes based on browser history events. Keep page loads enabled so viewer
 history changes do not inflate page counts.
 
+## Excluding testers
+
+After the Astro site goes live, visit `/analytics-off` on the production site
+in each browser profile. The preference page itself does not load GA4. Reload
+other open tabs. The first-party cookie covers the apex and www for up to one
+year, or until cookies are cleared. Visit `/analytics-on` and confirm to remove
+it. A preview cookie does not apply to production.
+
 ## Local OAuth setup
 
 Use Node 24 on the Linux desktop. In one Google Cloud project enable the
