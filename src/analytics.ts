@@ -1,3 +1,5 @@
+import type PhotoSwipeLightbox from 'photoswipe/lightbox';
+
 const measurementId = 'G-7VWZR5Z902';
 export const enabled = ['juleswellner.com', 'www.juleswellner.com'].includes(location.hostname);
 type Fields = Record<string, string | number>;
@@ -37,4 +39,102 @@ export function startAnalytics() {
   };
   if (document.readyState === 'complete') schedule();
   else window.addEventListener('load', schedule, { once: true });
+}
+
+function artworkFields(element: HTMLElement) {
+  const d = element.dataset;
+  return {
+    artwork_slug: d.artworkGallery ?? '',
+    artwork_title: d.artworkTitle ?? '',
+    artwork_year: d.artworkYear ?? '',
+    artwork_category: d.category ?? '',
+    feed_position: Number(d.position),
+    view_count: Number(d.views),
+  };
+}
+
+export function observeGallery(lightbox: PhotoSwipeLightbox) {
+  if (!enabled) return;
+  const seen = new Set<HTMLElement>();
+  function impression(card: HTMLElement) {
+    if (seen.has(card)) return;
+    seen.add(card);
+    track('artwork_impression', artworkFields(card));
+  }
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.intersectionRatio < 0.5 || document.hidden || lightbox.pswp) continue;
+        const card = entry.target.closest<HTMLElement>('[data-artwork-gallery]');
+        if (card) impression(card);
+      }
+    }, { threshold: 0.5 });
+    document.querySelectorAll('[data-artwork-gallery] img').forEach(img => observer.observe(img));
+  }
+
+  let active: ReturnType<typeof artworkFields> | undefined;
+  let index = 0;
+  let visibleSince = 0;
+  let elapsed = 0;
+  const visited = new Set<number>();
+  const zoomed = new Set<number>();
+  const slideFields = () => ({ ...active, view_number: index + 1 });
+
+  lightbox.on('afterInit', () => {
+    const viewer = lightbox.pswp;
+    const card = viewer?.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
+    if (!viewer || !card) return;
+    impression(card);
+    active = artworkFields(card);
+    index = viewer.currIndex;
+    visited.clear();
+    visited.add(index);
+    zoomed.clear();
+    elapsed = 0;
+    visibleSince = document.hidden ? 0 : performance.now();
+    track('artwork_open', slideFields());
+  });
+
+  lightbox.on('change', () => {
+    const next = lightbox.pswp?.currIndex;
+    if (!active || next === undefined || index === next) return;
+    index = next;
+    track('artwork_swipe', slideFields());
+    if (visited.has(index)) return;
+    visited.add(index);
+    if (visited.size === active.view_count) track('artwork_complete', slideFields());
+  });
+
+  lightbox.on('zoomPanUpdate', () => {
+    if (!active || zoomed.has(index)) return;
+    const slide = lightbox.pswp?.currSlide;
+    if (slide && slide.index === index && slide.currZoomLevel > slide.zoomLevels.initial * 1.05) {
+      zoomed.add(index);
+      track('artwork_zoom', slideFields());
+    }
+  });
+
+  function pause() {
+    if (visibleSince) elapsed += performance.now() - visibleSince;
+    visibleSince = 0;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!active) return;
+    if (document.hidden) pause();
+    else visibleSince = performance.now();
+  });
+  function finish() {
+    if (!active) return;
+    pause();
+    track('artwork_close', {
+      ...slideFields(), viewing_ms: Math.round(elapsed), views_seen: visited.size,
+      explored: visited.size > 1 ? 'yes' : 'no',
+    });
+    active = undefined;
+  }
+  lightbox.on('close', finish);
+  window.addEventListener('pagehide', event => {
+    if (!event.persisted) finish();
+  });
 }

@@ -31,6 +31,9 @@ const largestJpeg = (view: ArtworkView) =>
       return (
         <section
           class="mx-auto w-full max-w-3xl"
+          data-category={artwork.category}
+          data-position={artworkIndex + 1}
+          data-views={artwork.views.length}
           data-artwork-gallery={artwork.slug}
           data-artwork-title={artwork.title ?? artwork.slug.replaceAll('-', ' ')}
           data-artwork-year={year ?? ''}
@@ -104,6 +107,7 @@ const largestJpeg = (view: ArtworkView) =>
 </div>
 
 <script>
+  import { observeGallery } from '../analytics';
   import PhotoSwipeLightbox from 'photoswipe/lightbox';
   import 'photoswipe/style.css';
 
@@ -293,6 +297,7 @@ const largestJpeg = (view: ArtworkView) =>
   });
 
   lightbox.init();
+  observeGallery(lightbox);
 </script>
 
 <style is:global>
