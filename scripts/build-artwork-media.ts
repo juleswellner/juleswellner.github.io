@@ -267,10 +267,20 @@ async function loadSourceArtworks(persistInferredDates = false): Promise<SourceA
   }));
 
   const ids = new Set<string>();
+  const titles = new Map<string, string>();
   for (const artwork of artworks) {
     const identity = `${artwork.category}/${artwork.record.slug}`;
     if (ids.has(identity)) throw new Error(`Duplicate artwork record: ${identity}.`);
     ids.add(identity);
+
+    // Match the gallery's displayed title when metadata omits it.
+    const title = artwork.record.title ?? artwork.record.slug.replaceAll('-', ' ');
+    const key = title.trim().normalize('NFC').toLowerCase();
+    const previous = titles.get(key);
+    if (previous !== undefined) {
+      throw new Error(`Duplicate artwork title "${title}" (case-insensitive): ${previous} and ${artwork.metadataPath}.`);
+    }
+    titles.set(key, artwork.metadataPath);
   }
 
   for (const artwork of artworks) {
