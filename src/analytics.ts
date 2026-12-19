@@ -27,6 +27,19 @@ export function startAnalytics() {
   gtag('js', new Date());
   gtag('config', measurementId);
 
+  document.addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return;
+    const name = event.target.closest<HTMLAnchorElement>('a[data-event]')?.dataset.event;
+    if (!name) return;
+    let last = '';
+    if (name.startsWith('contact_')) {
+      try {
+        last = sessionStorage.getItem('lastArtwork') ?? '';
+      } catch { /* Storage is optional in restricted browsers. */ }
+    }
+    track(name, last ? { last_artwork: last } : {});
+  });
+
   const schedule = () => {
     const load = () => {
       const script = document.createElement('script');
@@ -94,6 +107,9 @@ export function observeGallery(lightbox: PhotoSwipeLightbox) {
     elapsed = 0;
     visibleSince = document.hidden ? 0 : performance.now();
     track('artwork_open', slideFields());
+    try {
+      sessionStorage.setItem('lastArtwork', `${active.artwork_category}/${active.artwork_slug}`);
+    } catch { /* Contact clicks still work without attribution. */ }
   });
 
   lightbox.on('change', () => {
