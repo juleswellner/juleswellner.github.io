@@ -29,7 +29,7 @@ const acceptedSourceExtensions = new Set([
   '.jpg', '.jpeg', '.png', '.webp', '.avif', '.heic', '.heif', '.tif', '.tiff',
 ]);
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const categoryNames = new Set<ArtworkCategory>(['sculpture', 'pottery', 'tile']);
+const categoryNames = new Set<ArtworkCategory>(['sculpture', 'studies', 'pottery', 'tile']);
 
 interface SourceArtwork {
   record: ArtworkSourceRecord;
@@ -138,14 +138,27 @@ function parseArtworkRecord(value: unknown, filePath: string): ArtworkSourceReco
   };
 }
 
-async function findMetadataFiles(directory: string): Promise<string[]> {
+interface PieceDirectory {
+  directory: string;
+  hasMetadata: boolean;
+  sources: string[];
+}
+
+async function findPieces(directory: string): Promise<PieceDirectory[]> {
   const entries = await readdir(directory, { withFileTypes: true });
-  const matches = await Promise.all(entries.map(async (entry) => {
-    const entryPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) return findMetadataFiles(entryPath);
-    return entry.isFile() && entry.name === 'artwork.json' ? [entryPath] : [];
-  }));
-  return matches.flat().sort();
+  const nested = await Promise.all(entries.filter(entry => entry.isDirectory())
+    .map(entry => findPieces(path.join(directory, entry.name))));
+  const pieces = nested.flat();
+  const hasMetadata = entries.some(entry => entry.isFile() && entry.name === 'artwork.json');
+  const sources = entries
+    .filter(entry => entry.isFile() && acceptedSourceExtensions.has(path.extname(entry.name).toLowerCase()))
+    .map(entry => entry.name)
+    .sort((left, right) => left.localeCompare(right, 'en', { numeric: true, sensitivity: 'base' }) || left.localeCompare(right));
+  const parts = path.relative(sourceRoot, directory).split(path.sep);
+  if (hasMetadata || (sources.length && parts.length === 2 && categoryNames.has(parts[0] as ArtworkCategory))) {
+    pieces.push({ directory, hasMetadata, sources });
+  }
+  return pieces;
 }
 
 async function findSourceImages(directory: string): Promise<string[]> {
@@ -158,14 +171,6 @@ async function findSourceImages(directory: string): Promise<string[]> {
       : [];
   }));
   return matches.flat();
-}
-
-async function findPieceImages(directory: string): Promise<string[]> {
-  const entries = await readdir(directory, { withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isFile() && acceptedSourceExtensions.has(path.extname(entry.name).toLowerCase()))
-    .map((entry) => path.join(directory, entry.name))
-    .sort();
 }
 
 function viewIdFromSource(source: string): string {
@@ -212,14 +217,18 @@ async function imageInputForSharp(sourcePath: string, detectedFormat?: string): 
   return Buffer.from(decoded);
 }
 
-async function loadSourceArtworks(persistInferredDates = false): Promise<SourceArtwork[]> {
-  const metadataFiles = await findMetadataFiles(sourceRoot);
-  if (metadataFiles.length === 0) throw new Error(`No artwork.json files found under ${sourceRoot}.`);
+async function loadSourceArtworks(persistMetadata = false): Promise<SourceArtwork[]> {
+  const pieces = await findPieces(sourceRoot);
+  if (!pieces.length) throw new Error(`No artwork found under ${sourceRoot}.`);
+  const updates: Array<() => Promise<void>> = [];
 
-  const artworks = await Promise.all(metadataFiles.map(async (metadataPath) => {
-    const raw: unknown = JSON.parse(await readFile(metadataPath, 'utf8'));
+  const artworks = await Promise.all(pieces.map(async ({ directory, hasMetadata, sources }) => {
+    const metadataPath = path.join(directory, 'artwork.json');
+    const name = path.basename(directory).replaceAll('-', ' ');
+    const raw: unknown = hasMetadata
+      ? JSON.parse(await readFile(metadataPath, 'utf8'))
+      : { title: name.charAt(0).toUpperCase() + name.slice(1), primaryView: sources[0] };
     const record = parseArtworkRecord(raw, metadataPath);
-    const directory = path.dirname(metadataPath);
     const relativeDirectory = path.relative(sourceRoot, directory).split(path.sep).join('/');
     const category = path.basename(path.dirname(directory));
     const expectedDirectory = `${category}/${record.slug}`;
@@ -227,13 +236,7 @@ async function loadSourceArtworks(persistInferredDates = false): Promise<SourceA
       throw new Error(`${metadataPath}: directory must be ${expectedDirectory}.`);
     }
 
-    const sourceFiles = await findPieceImages(directory);
-    if (sourceFiles.length === 0) {
-      throw new Error(`${metadataPath}: no image files found beside artwork.json.`);
-    }
-    const sources = sourceFiles
-      .map((sourcePath) => path.relative(directory, sourcePath).split(path.sep).join('/'))
-      .sort((left, right) => left.localeCompare(right, 'en', { numeric: true, sensitivity: 'base' }));
+    if (!sources.length) throw new Error(`${metadataPath}: no image files found beside artwork.json.`);
     const primarySource = record.primaryView;
     if (!sources.includes(primarySource)) {
       throw new Error(`${metadataPath}: primaryView file not found beside artwork.json: ${record.primaryView}.`);
@@ -245,10 +248,10 @@ async function loadSourceArtworks(persistInferredDates = false): Promise<SourceA
         date = await dateFromImage(path.resolve(directory, source));
         if (date !== undefined) break;
       }
-
-      if (persistInferredDates && date !== undefined && isRecord(raw)) {
-        await writeFile(metadataPath, `${JSON.stringify({ ...raw, date }, null, 2)}\n`, 'utf8');
-      }
+    }
+    if (persistMetadata && isRecord(raw) && (!hasMetadata || (record.date === undefined && date !== undefined))) {
+      const json = JSON.stringify({ ...raw, date }, null, 2) + '\n';
+      updates.push(() => writeFile(metadataPath, json, { flag: hasMetadata ? 'w' : 'wx' }));
     }
     const views: ArtworkSourceView[] = orderedSources.map((source) => ({
       id: viewIdFromSource(source),
@@ -298,6 +301,8 @@ async function loadSourceArtworks(persistInferredDates = false): Promise<SourceA
     }
   }
 
+  // Only persist defaults once all pieces pass validation, including title uniqueness.
+  await Promise.all(updates.map(write => write()));
   return artworks.sort((left, right) => {
     const categoryOrder = left.category.localeCompare(right.category);
     if (categoryOrder !== 0) return categoryOrder;

@@ -1,4 +1,4 @@
-export type ArtworkCategory = 'sculpture' | 'pottery' | 'tile';
+export type ArtworkCategory = 'sculpture' | 'studies' | 'pottery' | 'tile';
 export type ArtworkImageFormat = 'avif' | 'webp' | 'jpeg';
 
 export interface ArtworkDimensions {

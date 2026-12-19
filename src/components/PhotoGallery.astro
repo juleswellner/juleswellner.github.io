@@ -17,6 +17,7 @@ const largestJpeg = (view: ArtworkView) =>
 ---
 
 <div class="mx-auto min-h-screen w-full max-w-5xl px-3 pb-12 pt-20 sm:px-6">
+  <slot name="heading" />
   <div class="flex flex-col gap-10">
     {artworks.map((artwork, artworkIndex) => {
       const primaryView = artwork.views[0];

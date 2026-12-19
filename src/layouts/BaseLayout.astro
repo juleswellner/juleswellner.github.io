@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Favicon from '../components/Favicon.astro';
 
 interface Props {
   title?: string;
@@ -21,7 +22,7 @@ const currentYear = new Date().getFullYear();
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
-    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <Favicon />
     <script>
       import { startAnalytics } from '../analytics';
       startAnalytics();
@@ -56,6 +57,7 @@ const currentYear = new Date().getFullYear();
       <div id="site-menu" class="absolute right-4 top-full min-w-48 border border-white/15 bg-gray-900/95 p-2 shadow-lg" hidden>
         <ul class="flex flex-col gap-1">
           <li><a href="/" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Sculpture</a></li>
+          <li><a href="/studies" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Studies</a></li>
           <li><a href="/about" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">About</a></li>
           <li><a href="/events" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Events</a></li>
         </ul>

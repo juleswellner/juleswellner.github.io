@@ -6,7 +6,9 @@ The site is built with Astro, strict TypeScript, Tailwind CSS, and the Cloudflar
 
 Full-resolution artwork photos live beside each piece's `artwork.json` in `artwork-source/<category>/<piece-slug>/`. The originals are not under `public/` and are not sent to the browser. The generator creates versioned AVIF, WebP, and JPEG delivery images under `public/generated/artwork/`, plus a typed manifest under `src/generated/`. Both generated directories are ignored by Git; the original photos and metadata are tracked.
 
-To add a piece, create a folder such as `artwork-source/sculpture/my-piece/`, place its original photos directly in that folder, then add `artwork.json`:
+To add a piece, create a folder such as `artwork-source/sculpture/my-piece/`, place its original photos directly in that folder, and run the build. If `artwork.json` is missing, the build creates it automatically. The folder name becomes a sentence-case title (`mask` → `Mask`, `my-piece` → `My piece`), the first photo in natural filename order becomes the primary view, and the date comes from photo metadata when available. Validation checks the same defaults without writing files. New pieces are published by default.
+
+To choose your own primary photo, title or date, supply or edit `artwork.json`:
 
 ```json
 {
