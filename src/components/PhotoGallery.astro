@@ -85,6 +85,8 @@ const largestJpeg = (view: ArtworkView) =>
               data-pswp-width={view.width}
               data-pswp-height={view.height}
               data-pswp-srcset={srcSet(view.variants.jpeg)}
+              data-avif={srcSet(view.variants.avif)}
+              data-webp={srcSet(view.variants.webp)}
               aria-hidden="true"
               tabindex="-1"
             />
@@ -112,6 +114,22 @@ const largestJpeg = (view: ArtworkView) =>
       );
       return { top: 0, bottom: hasDescription ? 180 : 64, left: 0, right: 0 };
     },
+  });
+
+  // Reuse the format negotiated by the visible picture for every angle.
+  lightbox.addFilter('domItemData', (item, element) => {
+    const picture = element.closest('[data-artwork-gallery]')?.querySelector('picture');
+    const current = picture?.querySelector('img')?.currentSrc;
+    const format = current?.match(/\.(avif|webp)$/)?.[1];
+    if (!format) return item;
+
+    const candidates = element.dataset[format]
+      ?? picture?.querySelector<HTMLSourceElement>(`source[type="image/${format}"]`)?.srcset;
+    if (candidates) {
+      item.srcset = candidates;
+      item.src = candidates.split(', ').at(-1)?.split(' ')[0] ?? item.src;
+    }
+    return item;
   });
 
   lightbox.on('uiRegister', () => {
