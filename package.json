@@ -12,7 +12,7 @@
     "postbuild": "tsx scripts/prepare-static-assets.ts",
     "preview": "astro preview",
     "deploy:production": "npm run build && wrangler deploy --config dist/server/wrangler.json --name juleswellner-production",
-    "deploy:preview": "npm run build && wrangler deploy --config dist/server/wrangler.json --name juleswellner-astro-preview"
+    "deploy:preview": "PREVIEW_SITE=https://juleswellner-astro-preview.pierre-312.workers.dev npm run build && wrangler deploy --config dist/server/wrangler.json --name juleswellner-astro-preview"
   },
   "devDependencies": {
     "@astrojs/cloudflare": "^14.4.10",

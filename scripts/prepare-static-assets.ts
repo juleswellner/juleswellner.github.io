@@ -1,5 +1,9 @@
 import { viewIdFromSource } from './view-id';
-import { readdir, writeFile } from 'node:fs/promises';
+import sharp from 'sharp';
+import path from 'node:path';
+import heroes from '../src/generated/heroes.json';
+import { socialImage } from '../src/data/artwork-types';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { artworkManifest } from '../src/generated/artwork-manifest';
 
 const output = 'dist/client';
@@ -45,6 +49,19 @@ async function prepareStaticAssets() {
     redirects.push(`/${route} /${route}/ 301`);
   }
   await writeFile(`${output}/_redirects`, redirects.join('\n') + '\n');
+
+  // Preserve the entire silhouette, including tall and narrow sculptures.
+  const cards = [...artworkManifest.map(piece => piece.views[0]), ...Object.values(heroes)];
+  for (const view of cards) {
+    const destination = output + socialImage(view);
+    const source = destination.replace('/social/', '/generated/artwork/');
+    await mkdir(path.dirname(destination), { recursive: true });
+    await sharp(source)
+      .resize(1200, 630, { fit: 'contain', background: 'black' })
+      .keepExif()
+      .jpeg({ quality: 86 })
+      .toFile(destination);
+  }
 
   const pages = (await readdir(output, { recursive: true }))
     .filter(file => file === 'index.html' || file.endsWith('/index.html'))
