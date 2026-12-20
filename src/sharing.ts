@@ -1,3 +1,4 @@
+import { createShareLink } from './share-links';
 import { track } from './analytics';
 
 interface ShareTarget {
@@ -29,27 +30,41 @@ export function shareArtwork(card: HTMLElement, viewer?: HTMLElement, slide?: HT
 
 export function openShare({ title, path, image, type, viewer, fields }: ShareTarget) {
   const dialog = document.querySelector<HTMLDialogElement>('#share-dialog')!;
-  const url = new URL(path, location.origin).href;
   const params = { content_type: type, item_id: path, ...fields };
   track('share_menu_open', params);
-  const record = (method: string, event = 'share') => {
-    track(event, { ...params, method });
-    if (type === 'website') track('share_website', { method });
+  const record = (method: string, event = 'share', id?: string) => {
+    const attribution: Record<string, string> = id ? { method, share_id: id } : { method };
+    track(event, { ...params, ...attribution });
+    if (type === 'website') track('share_website', attribution);
   };
   const description = type === 'website' ? title : `${title} — Jules Wellner`;
   const link = (id: string) => dialog.querySelector<HTMLAnchorElement>(`#share-${id}`)!;
-  const facebook = new URL('https://www.facebook.com/sharer/sharer.php');
-  facebook.searchParams.set('u', url);
-  link('facebook').href = facebook.href;
-  const pinterest = new URL('https://www.pinterest.com/pin/create/button/');
-  pinterest.search = new URLSearchParams({ url, media: new URL(image, location.origin).href, description }).toString();
-  link('pinterest').href = pinterest.href;
-  link('email').href = `mailto:?subject=${encodeURIComponent(description)}&body=${encodeURIComponent(url)}`;
+  for (const method of ['facebook', 'pinterest', 'email'] as const) {
+    const anchor = link(method);
+    function prepare() {
+      const { url, id } = createShareLink(path, method);
+      if (method === 'email') {
+        anchor.href = `mailto:?subject=${encodeURIComponent(description)}&body=${encodeURIComponent(url)}`;
+      } else if (method === 'facebook') {
+        anchor.href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url);
+      } else {
+        const media = new URL(image, location.origin).href;
+        anchor.href = 'https://www.pinterest.com/pin/create/button/?' +
+          new URLSearchParams({ url, media, description });
+      }
+      return id;
+    }
+    // Keep a working href for context menus and renew it on repeated clicks.
+    let id = prepare();
+    let used = false;
+    anchor.onclick = () => {
+      if (used) id = prepare();
+      used = true;
+      record(method, method === 'pinterest' ? 'pinterest_save_click' : 'share_intent', id);
+    };
+  }
   link('image').href = image;
   link('image').download = `${fields?.artwork_slug ?? 'jules-wellner'}-${fields?.view_id ?? type}.jpg`;
-  link('facebook').onclick = () => record('facebook', 'share_intent');
-  link('pinterest').onclick = () => record('pinterest', 'pinterest_save_click');
-  link('email').onclick = () => record('email', 'share_intent');
   link('image').onclick = () => record('download', 'photo_download_click');
 
   const native = dialog.querySelector<HTMLButtonElement>('#share-native')!;
@@ -57,13 +72,18 @@ export function openShare({ title, path, image, type, viewer, fields }: ShareTar
   const input = dialog.querySelector<HTMLInputElement>('#share-url')!;
   const status = dialog.querySelector<HTMLElement>('#share-status')!;
   dialog.querySelector<HTMLElement>('#share-title')!.textContent = `Share ${title}`;
-  input.value = url;
+  let clipboard = createShareLink(path, 'clipboard');
+  input.value = clipboard.url;
+  input.oncopy = () => record('clipboard', 'copy_link', clipboard.id);
   status.textContent = '';
   input.onclick = () => input.select();
   copy.onclick = async () => {
+    const next = createShareLink(path, 'clipboard');
+    clipboard = next;
+    input.value = next.url;
     try {
-      await navigator.clipboard.writeText(url);
-      record('clipboard', 'copy_link');
+      await navigator.clipboard.writeText(next.url);
+      record('clipboard', 'copy_link', next.id);
       status.textContent = 'Link copied.';
     } catch {
       input.focus();
@@ -74,8 +94,9 @@ export function openShare({ title, path, image, type, viewer, fields }: ShareTar
   native.hidden = typeof navigator.share !== 'function';
   native.onclick = async () => {
     try {
+      const { url, id } = createShareLink(path, 'native');
       await navigator.share({ title: description, url });
-      record('native');
+      record('native', 'share', id);
       dialog.close();
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;

@@ -1,3 +1,4 @@
+import { shareArrival } from './share-links';
 import type PhotoSwipeLightbox from 'photoswipe/lightbox';
 import { collectAnalytics, optedOut } from './analytics-preference';
 
@@ -26,7 +27,14 @@ export function track(name: string, fields: Fields = {}) {
 export function startAnalytics() {
   if (!enabled) return;
   gtag('js', new Date());
-  gtag('config', measurementId);
+  const arrival = shareArrival(new URL(location.href));
+  gtag('config', measurementId, arrival ? {
+    campaign_source: arrival.method,
+    campaign_medium: 'share',
+    campaign_name: 'portfolio_share',
+    campaign_content: arrival.share_id,
+  } : {});
+  if (arrival) track('share_landing', arrival);
   observePerformance();
 
   document.addEventListener('click', event => {
