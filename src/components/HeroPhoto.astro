@@ -1,0 +1,28 @@
+---
+import type { ArtworkView, ArtworkImageSource } from '../data/artwork-types';
+
+interface Props {
+  view: ArtworkView;
+  alignRight?: boolean;
+}
+
+const { view, alignRight } = Astro.props;
+const srcSet = (sources: ArtworkImageSource[]) =>
+  sources.map(({ src, width }) => `${src} ${width}w`).join(', ');
+const sizes = '100vw';
+---
+
+<picture>
+  <source type="image/avif" srcset={srcSet(view.variants.avif)} sizes={sizes} />
+  <source type="image/webp" srcset={srcSet(view.variants.webp)} sizes={sizes} />
+  <img
+    src={view.fallbackSrc}
+    srcset={srcSet(view.variants.jpeg)}
+    sizes={sizes}
+    alt={view.alt}
+    width={view.width}
+    height={view.height}
+    fetchpriority="high"
+    class:list={['absolute left-0 top-0 h-full w-full object-cover', { 'object-right': alignRight }]}
+  />
+</picture>

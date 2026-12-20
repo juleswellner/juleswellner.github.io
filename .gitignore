@@ -9,9 +9,12 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
+# Astro and Cloudflare build output
+/.astro/
+/dist/
+/.wrangler/
+/src/generated/
+/public/generated/artwork/
 
 # production
 /build
@@ -33,4 +36,3 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts

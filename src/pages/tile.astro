@@ -1,0 +1,30 @@
+---
+import HeroPhoto from '../components/HeroPhoto.astro';
+import heroes from '../generated/heroes.json';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+export const prerender = true;
+---
+
+<BaseLayout title="Tile | Jules Wellner">
+  <div class="relative flex h-screen w-screen flex-col items-center">
+    <div class="relative h-full w-full min-w-full">
+      <HeroPhoto view={heroes.tile} alignRight />
+    </div>
+
+    <div class="absolute inset-0 grid min-h-screen grid-rows-[60px_1fr_60px] items-end justify-items-center gap-16 p-8 pb-20 sm:p-20">
+      <div class="row-start-2 flex flex-col items-center gap-3 bg-gray-900/50 p-10 text-white sm:items-start">
+        <div class="font-bold">Quality tile installation</div>
+        <div>
+          <ul class="list-inside list-disc pl-0 text-sm sm:text-left">
+            <li>Bathrooms</li>
+            <li>Custom showers</li>
+            <li>Backsplashes</li>
+            <li>Floors</li>
+            <li>Carpentry</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

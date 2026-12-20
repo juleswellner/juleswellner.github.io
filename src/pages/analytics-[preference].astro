@@ -1,0 +1,49 @@
+---
+import '../styles/global.css';
+
+export const prerender = true;
+export function getStaticPaths() {
+  return ['off', 'on'].map(preference => ({ params: { preference } }));
+}
+const disable = Astro.params.preference === 'off';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Analytics preference | Jules Wellner</title>
+  </head>
+  <body class="bg-black text-white">
+    <main class="mx-auto max-w-lg space-y-5 px-6 py-20">
+      <h1 class="text-2xl">Analytics preference</h1>
+      <p id="status" role="status">JavaScript is required to update this browser’s preference.</p>
+      {!disable && <button id="enable" class="rounded border px-4 py-2">Enable analytics</button>}
+      <a class="block underline" href="/">Return to the portfolio</a>
+    </main>
+    <script>
+      import { setOptOut } from '../analytics-preference';
+
+      const status = document.querySelector<HTMLElement>('#status')!;
+      const button = document.querySelector<HTMLButtonElement>('#enable');
+      function update(disable: boolean) {
+        if (!setOptOut(disable)) {
+          status.textContent = 'Preference could not be saved. Check your browser’s cookie settings.';
+          return;
+        }
+        status.textContent = disable
+          ? 'Analytics is off in this browser. The preference lasts one year unless you clear cookies sooner. Reload any other open portfolio tabs.'
+          : 'Analytics is enabled for future visits in this browser.';
+        if (button) button.hidden = true;
+      }
+      if (button) {
+        status.textContent = 'Enable Google Analytics for future visits from this browser?';
+        button.addEventListener('click', () => update(false));
+      } else {
+        update(true);
+      }
+    </script>
+  </body>
+</html>

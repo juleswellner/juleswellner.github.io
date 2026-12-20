@@ -1,0 +1,398 @@
+---
+import type { ArtworkPiece, ArtworkImageSource, ArtworkView } from '../data/artwork-types';
+
+interface Props {
+  artworks: ArtworkPiece[];
+}
+
+const { artworks } = Astro.props;
+
+const srcSet = (sources: ArtworkImageSource[]) =>
+  sources.map(({ src, width }) => `${src} ${width}w`).join(', ');
+
+const largestJpeg = (view: ArtworkView) =>
+  view.variants.jpeg.reduce((largest, current) =>
+    current.width > largest.width ? current : largest,
+  ).src;
+---
+
+<div class="mx-auto min-h-screen w-full max-w-5xl px-3 pb-12 pt-20 sm:px-6">
+  <slot name="heading" />
+  <div class="flex flex-col gap-10">
+    {artworks.map((artwork, artworkIndex) => {
+      const primaryView = artwork.views[0];
+      // Match px-3, sm:px-6, max-w-3xl and the 80vh object-contain limit.
+      const heightLimitedWidth = (80 * primaryView.width / primaryView.height).toFixed(3);
+      const sizes = [
+        `(min-width: 640px) min(48rem, 100vw - 3rem, ${heightLimitedWidth}vh)`,
+        `min(100vw - 1.5rem, ${heightLimitedWidth}vh)`,
+      ].join(', ');
+      const year = artwork.date?.slice(0, 4);
+
+      return (
+        <section
+          class="mx-auto w-full max-w-3xl"
+          data-category={artwork.category}
+          data-position={artworkIndex + 1}
+          data-views={artwork.views.length}
+          data-artwork-gallery={artwork.slug}
+          data-artwork-title={artwork.title ?? artwork.slug.replaceAll('-', ' ')}
+          data-artwork-year={year ?? ''}
+          data-artwork-description={artwork.description ?? ''}
+          aria-labelledby={`title-${artwork.slug}`}
+        >
+          <a
+            class="group relative block overflow-hidden bg-neutral-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            href={largestJpeg(primaryView)}
+            data-pswp-width={primaryView.width}
+            data-pswp-height={primaryView.height}
+            data-pswp-srcset={srcSet(primaryView.variants.jpeg)}
+            aria-label={`View ${artwork.title ?? 'artwork'}${artwork.views.length > 1 ? `, ${artwork.views.length} views` : ''}`}
+          >
+            <picture class="block">
+              <source type="image/avif" srcset={srcSet(primaryView.variants.avif)} sizes={sizes} />
+              <source type="image/webp" srcset={srcSet(primaryView.variants.webp)} sizes={sizes} />
+              <img
+                class="mx-auto block h-auto max-h-[80vh] w-full object-contain"
+                src={primaryView.fallbackSrc}
+                srcset={srcSet(primaryView.variants.jpeg)}
+                sizes={sizes}
+                alt={primaryView.alt || artwork.description || artwork.title || 'Sculpture artwork'}
+                width={primaryView.width}
+                height={primaryView.height}
+                loading={artworkIndex === 0 ? 'eager' : 'lazy'}
+                fetchpriority={artworkIndex === 0 ? 'high' : 'auto'}
+              />
+              {artwork.views.length > 1 && (
+                <span
+                  class="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/60 px-2.5 py-2"
+                  aria-hidden="true"
+                >
+                  {artwork.views.map((_, viewIndex) => (
+                    <span
+                      class:list={[
+                        'h-1.5 w-1.5 rounded-full',
+                        viewIndex === 0 ? 'bg-white' : 'bg-white/40',
+                      ]}
+                    />
+                  ))}
+                </span>
+              )}
+            </picture>
+          </a>
+
+          <div class="px-1 pt-3">
+            <h2 id={`title-${artwork.slug}`} class="text-lg font-medium">
+              {artwork.title ?? artwork.slug.replaceAll('-', ' ')}
+              {year && <span class="ml-2 text-sm font-normal text-neutral-400">{year}</span>}
+            </h2>
+          </div>
+
+          {artwork.views.slice(1).map((view) => (
+            <a
+              class="hidden"
+              href={largestJpeg(view)}
+              data-pswp-width={view.width}
+              data-pswp-height={view.height}
+              data-pswp-srcset={srcSet(view.variants.jpeg)}
+              data-avif={srcSet(view.variants.avif)}
+              data-webp={srcSet(view.variants.webp)}
+              aria-hidden="true"
+              tabindex="-1"
+            />
+          ))}
+        </section>
+      );
+    })}
+  </div>
+</div>
+
+<script>
+  import { observeGallery } from '../analytics';
+  import PhotoSwipeLightbox from 'photoswipe/lightbox';
+  import 'photoswipe/style.css';
+
+  const lightbox = new PhotoSwipeLightbox({
+    gallery: '[data-artwork-gallery]',
+    children: 'a',
+    pswpModule: () => import('photoswipe'),
+    showHideAnimationType: 'zoom',
+    counter: false,
+    tapAction: false,
+    paddingFn: (_viewportSize, itemData) => {
+      const hasDescription = Boolean(
+        itemData.element?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.artworkDescription,
+      );
+      return { top: 0, bottom: hasDescription ? 180 : 64, left: 0, right: 0 };
+    },
+  });
+
+  // Reuse the format negotiated by the visible picture for every angle.
+  lightbox.addFilter('domItemData', (item, element) => {
+    const picture = element.closest('[data-artwork-gallery]')?.querySelector('picture');
+    const current = picture?.querySelector('img')?.currentSrc;
+    const format = current?.match(/\.(avif|webp)$/)?.[1];
+    if (!format) return item;
+
+    const candidates = element.dataset[format]
+      ?? picture?.querySelector<HTMLSourceElement>(`source[type="image/${format}"]`)?.srcset;
+    if (candidates) {
+      item.srcset = candidates;
+      item.src = candidates.split(', ').at(-1)?.split(' ')[0] ?? item.src;
+    }
+    return item;
+  });
+
+  lightbox.on('uiRegister', () => {
+    lightbox.pswp?.ui.registerElement({
+      name: 'artwork-description',
+      appendTo: 'root',
+      onInit: (element, photoSwipe) => {
+        element.setAttribute('aria-live', 'polite');
+
+        const updateDescription = () => {
+          const gallery = photoSwipe.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
+          const description = gallery?.dataset.artworkDescription?.trim() ?? '';
+          element.textContent = description;
+          element.hidden = !description;
+        };
+
+        updateDescription();
+        photoSwipe.on('change', updateDescription);
+      },
+    });
+
+    lightbox.pswp?.ui.registerElement({
+      name: 'artwork-meta',
+      appendTo: 'root',
+      onInit: (element, photoSwipe) => {
+        element.classList.add('pswp__artwork-meta');
+        element.setAttribute('aria-live', 'polite');
+
+        const title = document.createElement('span');
+        const year = document.createElement('span');
+        year.className = 'pswp__artwork-year';
+        element.replaceChildren(title, year);
+
+        const updateMeta = () => {
+          const gallery = photoSwipe.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
+          title.textContent = gallery?.dataset.artworkTitle ?? '';
+          year.textContent = gallery?.dataset.artworkYear ?? '';
+          year.hidden = !year.textContent;
+          element.hidden = !title.textContent;
+        };
+
+        updateMeta();
+        photoSwipe.on('change', updateMeta);
+      },
+    });
+
+    lightbox.pswp?.ui.registerElement({
+      name: 'view-dots',
+      appendTo: 'root',
+      onInit: (element, photoSwipe) => {
+        element.classList.add('pswp__view-dots-indicator');
+        element.setAttribute('role', 'img');
+
+        const updateDots = () => {
+          const count = photoSwipe.getNumItems();
+          const currentIndex = photoSwipe.currIndex;
+          element.hidden = count < 2;
+          element.setAttribute('aria-label', `Photo ${currentIndex + 1} of ${count}`);
+          element.replaceChildren(...Array.from({ length: count }, (_, index) => {
+            const dot = document.createElement('span');
+            dot.className = 'pswp__view-dot';
+            if (index === currentIndex) dot.classList.add('pswp__view-dot--active');
+            return dot;
+          }));
+        };
+
+        updateDots();
+        photoSwipe.on('change', updateDots);
+      },
+    });
+  });
+
+  let dotsPositionFrame = 0;
+  let metaPositionFrame = 0;
+
+  const positionArtworkMeta = () => {
+    cancelAnimationFrame(metaPositionFrame);
+    metaPositionFrame = requestAnimationFrame(() => {
+      const photoSwipe = lightbox.pswp;
+      const meta = photoSwipe?.element?.querySelector<HTMLElement>('.pswp__artwork-meta');
+      const image = photoSwipe?.currSlide?.content.element;
+      if (!meta || meta.hidden || !(image instanceof HTMLImageElement)) return;
+
+      const imageBounds = image.getBoundingClientRect();
+      if (!imageBounds.width || !imageBounds.height) return;
+
+      const inset = 12;
+      const left = Math.max(inset, Math.min(imageBounds.left, window.innerWidth - inset));
+      meta.style.left = `${left}px`;
+      meta.style.top = `${Math.min(imageBounds.bottom + 8, window.innerHeight - meta.offsetHeight - inset)}px`;
+      meta.style.width = `${Math.min(imageBounds.width, window.innerWidth - left - inset)}px`;
+    });
+  };
+
+  const positionDots = () => {
+    cancelAnimationFrame(dotsPositionFrame);
+    dotsPositionFrame = requestAnimationFrame(() => {
+      const photoSwipe = lightbox.pswp;
+      const dots = photoSwipe?.element?.querySelector<HTMLElement>('.pswp__view-dots-indicator');
+      const image = photoSwipe?.currSlide?.content.element;
+      if (!dots || dots.hidden || !(image instanceof HTMLImageElement)) return;
+
+      const imageBounds = image.getBoundingClientRect();
+      if (!imageBounds.width || !imageBounds.height) return;
+
+      const dotsBounds = dots.getBoundingClientRect();
+      const inset = 12;
+      const maxLeft = window.innerWidth - dotsBounds.width - inset;
+      const maxTop = window.innerHeight - dotsBounds.height - inset;
+      const centeredLeft = imageBounds.left + (imageBounds.width - dotsBounds.width) / 2;
+      const left = Math.min(Math.max(centeredLeft, inset), maxLeft);
+      const top = Math.min(Math.max(imageBounds.bottom - dotsBounds.height - inset, inset), maxTop);
+
+      dots.style.left = `${left}px`;
+      dots.style.top = `${top}px`;
+      dots.style.right = 'auto';
+      dots.style.bottom = 'auto';
+    });
+  };
+
+  lightbox.on('afterInit', positionDots);
+  lightbox.on('change', positionDots);
+  lightbox.on('zoomPanUpdate', positionDots);
+  lightbox.on('imageSizeChange', positionDots);
+  window.addEventListener('resize', positionDots);
+  lightbox.on('afterInit', positionArtworkMeta);
+  lightbox.on('change', positionArtworkMeta);
+  lightbox.on('zoomPanUpdate', positionArtworkMeta);
+  lightbox.on('imageSizeChange', positionArtworkMeta);
+  window.addEventListener('resize', positionArtworkMeta);
+
+  let viewerHistoryActive = false;
+  let handlingPopState = false;
+
+  // PhotoSwipe creates currSlide between beforeOpen and afterInit.
+  lightbox.on('afterInit', () => {
+    const currentSlide = lightbox.pswp?.currSlide;
+    const galleryLink = currentSlide?.data.element;
+    const artworkSlug = galleryLink?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.artworkGallery;
+    if (!artworkSlug || viewerHistoryActive) return;
+
+    history.pushState({ artworkViewer: true }, '', `?artwork=${encodeURIComponent(artworkSlug)}`);
+    viewerHistoryActive = true;
+  });
+
+  lightbox.on('close', () => {
+    if (viewerHistoryActive && !handlingPopState) history.back();
+    viewerHistoryActive = false;
+    handlingPopState = false;
+  });
+
+  window.addEventListener('popstate', () => {
+    if (!viewerHistoryActive || !lightbox.pswp) return;
+    handlingPopState = true;
+    lightbox.pswp.close();
+  });
+
+  lightbox.init();
+  observeGallery(lightbox);
+</script>
+
+<style is:global>
+  [data-artwork-gallery] > a,
+  [data-artwork-gallery] picture {
+    -webkit-touch-callout: none;
+  }
+
+  .pswp__button--close {
+    width: 56px;
+    height: 56px;
+    margin: 2px 8px;
+    border-radius: 50%;
+    background: #000 !important;
+  }
+
+  .pswp__button--close .pswp__icn {
+    top: 9px;
+    left: 9px;
+    width: 38px;
+    height: 38px;
+  }
+
+  .pswp__artwork-description {
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(44px, calc(env(safe-area-inset-bottom) + 24px));
+    left: max(20px, env(safe-area-inset-left));
+    z-index: 10;
+    max-height: 112px;
+    overflow-y: auto;
+    padding: 14px 18px;
+    border-radius: 8px;
+    background: #000;
+    color: white;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .pswp__artwork-meta {
+    position: fixed;
+    z-index: 10;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 90%);
+    pointer-events: none;
+  }
+
+  .pswp__artwork-meta[hidden] {
+    display: none;
+  }
+
+  .pswp__artwork-year {
+    flex: none;
+    color: rgb(255 255 255 / 70%);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .pswp__view-dots-indicator {
+    position: fixed;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 10px;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 60%);
+    pointer-events: none;
+  }
+
+  .pswp__view-dots-indicator[hidden] {
+    display: none;
+  }
+
+  .pswp__view-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 40%);
+  }
+
+  .pswp__view-dot--active {
+    background: #fff;
+  }
+
+</style>

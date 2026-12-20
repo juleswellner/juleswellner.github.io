@@ -1,0 +1,36 @@
+---
+import HeroPhoto from '../components/HeroPhoto.astro';
+import heroes from '../generated/heroes.json';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+export const prerender = true;
+---
+
+<BaseLayout title="About | Jules Wellner">
+  <div class="relative flex h-screen w-screen flex-col items-center">
+    <div class="relative h-full w-full min-w-full">
+      <HeroPhoto view={heroes.about} />
+    </div>
+
+    <div class="absolute inset-0 grid min-h-screen grid-rows-[20px_1fr_20px] items-end justify-items-center gap-16 p-8 pb-20 sm:p-20">
+      <div class="row-start-2 flex flex-col items-center gap-3 bg-gray-900/35 px-10 pt-10 pb-7 text-white sm:items-start">
+        <div>
+          Jules Wellner is a traditional sculptor based in Syracuse, New York.
+          <br />He works primarily with ceramics, and is a student of <a data-event="artist_reference_click" href="https://philippefaraut.com/" class="underline">Philippe Faraut</a>.
+        </div>
+        <div>For information about commissioned portraits or other work</div>
+        <div>
+          Call <a data-event="contact_phone_click" class="font-bold underline" href="tel:+13153081239">315 308-1239</a> or <a data-event="contact_sms_click" class="font-bold underline" href="sms:+13153081239">send a text</a>
+          <br />
+          Email: <a data-event="contact_email_click" class="font-bold underline" href="mailto:jules@wellners.net">jules@wellners.net</a>
+        </div>
+        <nav class="mt-3" aria-label="Other work">
+          <ul class="flex flex-wrap gap-x-5 gap-y-2 underline">
+            <li><a data-event="tile_link_click" href="/tile">Tile</a></li>
+            <li><a data-event="pottery_link_click" href="/pottery">Pottery</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

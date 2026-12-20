@@ -3,25 +3,33 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
-  },
-  "dependencies": {
-    "@next/third-parties": "^15.1.2",
-    "next": "^15.1.2",
-    "react": "^18",
-    "react-dom": "^18"
+    "artwork:validate": "tsx scripts/build-artwork-media.ts validate",
+    "artwork:build": "tsx scripts/build-artwork-media.ts build",
+    "predev": "npm run artwork:build",
+    "dev": "astro dev",
+    "prebuild": "npm run artwork:build",
+    "build": "astro build",
+    "postbuild": "tsx scripts/prepare-static-assets.ts",
+    "preview": "astro preview",
+    "deploy:production": "npm run build && wrangler deploy --config dist/server/wrangler.json --name juleswellner-production",
+    "deploy:preview": "npm run build && wrangler deploy --config dist/server/wrangler.json --name juleswellner-astro-preview"
   },
   "devDependencies": {
+    "@astrojs/cloudflare": "^14.4.10",
+    "@types/heic-convert": "^2.1.1",
     "@types/node": "^20",
-    "@types/react": "^18",
-    "@types/react-dom": "^18",
-    "eslint": "^8",
-    "eslint-config-next": "14.2.13",
+    "astro": "^7.4.14",
     "postcss": "^8",
+    "sharp": "^0.35.6",
     "tailwindcss": "^3.4.1",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.172.1"
+  },
+  "dependencies": {
+    "exifr": "^7.1.3",
+    "heic-convert": "^2.1.0",
+    "photoswipe": "^5.4.4",
+    "web-vitals": "^6.2.3"
   }
 }

@@ -1,0 +1,51 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+export const prerender = true;
+---
+
+<BaseLayout title="Events | Jules Wellner">
+  <div class="mx-auto min-h-screen max-w-3xl px-6 py-24">
+    <h1 class="text-center text-3xl font-medium">Events</h1>
+    <article class="mt-10" aria-labelledby="figurative-storytelling">
+      <header class="text-center">
+        <p class="text-sm uppercase tracking-widest text-neutral-400">Special exhibit</p>
+        <h2 id="figurative-storytelling" class="mt-2 text-3xl font-medium sm:text-4xl">Figurative Storytelling</h2>
+        <p class="mt-4">
+          <a class="underline underline-offset-4" href="https://www.salmonriverfineartscenter.com/shows.html">Salmon River Fine Arts Center</a>
+        </p>
+        <p class="mt-3 text-neutral-300">
+          <time datetime="2027-01-28T11:00:00-05:00">Thursday, January 28, 2027 at 11 AM</time>
+          <br />
+          through <time datetime="2027-03-06T14:00:00-05:00">Saturday, March 6, 2027 at 2 PM</time>
+        </p>
+        <p class="mt-4 font-medium">Jules Wellner, Suzanne Beason and Virginia Hoveden</p>
+      </header>
+
+      <div class="mt-8 space-y-4 leading-7 text-neutral-200">
+        <p>
+          Every picture has a story. <em>Figurative Storytelling</em> is a compelling special exhibition
+          that uses the human form, nature, and the abstract to build visual narratives. The featured
+          works evoke deep mood, vibrant energy, and captivating atmospheres to reflect the human experience.
+        </p>
+        <p>
+          The show features sculptures by Jules Wellner alongside paintings and drawings by Suzanne Beason
+          and Virginia Hoveden. Together, these three visual artists present work rich in symbolism, myth,
+          and cultural history. Capturing everything from the passage of time to metaphors for growth and
+          decay, each piece beautifully unfolds the complex layers of human nature.
+        </p>
+      </div>
+
+      <section class="mt-8 border-t border-neutral-700 pt-6">
+        <h3 class="text-lg font-medium">Gallery hours</h3>
+        <dl class="mt-2 grid gap-x-6 gap-y-1 text-neutral-300 sm:grid-cols-[auto_1fr]">
+          <dt>Thursdays &amp; Fridays</dt>
+          <dd>11 AM – 4:30 PM</dd>
+          <dt class="mt-2 sm:mt-0">Saturdays</dt>
+          <dd>10 AM – 3 PM</dd>
+        </dl>
+        <p class="mt-3 text-sm text-neutral-300">The exhibit ends at 2 PM on Saturday, March 6.</p>
+      </section>
+    </article>
+  </div>
+</BaseLayout>
