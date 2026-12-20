@@ -85,3 +85,13 @@ counts and users for the last 28 complete days. Explorations are separate.
 - **Performance** — Break down `web_vital` by name, rating, page and device.
   Compare `gallery_ready` opening time (click to loaded image and finished animation)
   with `image_error` counts by context. Abandoned opens have no ready time.
+
+## Sharing
+
+`share_menu_open` measures interest. `share` records a resolved native share request
+and `copy_link` records a successful clipboard write. `share_intent` covers Facebook
+and email clicks. Pinterest and JPEG clicks emit `pinterest_save_click` and
+`photo_download_click`. `share_website` marks actions on the portfolio link.
+These do not prove delivery or a completed post. Compare `method`, `content_type`
+and `item_id` (site-relative path). Artwork shares include the slug, category,
+title and filename-based `view_id`. Existing host and opt-out checks apply.

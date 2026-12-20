@@ -19,6 +19,7 @@ const {
 } = Astro.props;
 const section = Astro.url.pathname.split('/')[1];
 const category = section === 'studies' || section === 'pottery' ? section : 'sculpture';
+const homepage = getArtworksByCategory('sculpture')[0]?.views[0] ?? heroes.about;
 const featured = getArtworksByCategory(category)[0];
 const hero = section === 'about' || section === 'tile' ? heroes[section] : undefined;
 const cover = photo ?? hero ?? featured?.views[0] ?? heroes.about;
@@ -92,6 +93,10 @@ const currentYear = new Date().getFullYear();
           <li><a href="/events" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Events</a></li>
           <li><a href="/about" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">About</a></li>
         </ul>
+        <button type="button" data-share-page="website" data-image={homepage.fallbackSrc}
+          class="mt-2 w-full border-t border-white/20 px-4 py-3 text-left hover:bg-white/10">
+          Share website
+        </button>
       </div>
     </nav>
 
@@ -119,6 +124,10 @@ const currentYear = new Date().getFullYear();
         });
 
         navigation.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('[data-share-page]')) {
+            setMenuOpen(false);
+            menuButton.focus();
+          }
           if (event.target instanceof HTMLAnchorElement) {
             track('menu_select', { destination: event.target.pathname });
             setMenuOpen(false);

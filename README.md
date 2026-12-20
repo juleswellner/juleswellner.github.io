@@ -53,3 +53,17 @@ Follow [the cutover runbook](PRODUCTION_CUTOVER.md) before publishing.
 command becomes a live release once the domain is attached. Git pushes do
 not publish the Astro build. Use `npm run build` to include the postbuild
 legacy redirects and sitemap in the release directory.
+
+## Sharing
+
+A feed button shares the work at `/<category>/<slug>/`. The PhotoSwipe toolbar
+shares the current angle at `/<category>/<slug>/<view-id>/`. Keep the source
+filename and artwork folder stable to preserve those links. Changing the
+order of photographs does not affect their IDs. Old `?artwork=slug` feed
+links still work. Each shared URL opens PhotoSwipe and includes a link back
+to the corresponding feed after closing the viewer.
+
+Use `npm run build` to produce the 1200 × 630 JPEG cards in `dist/client/social`.
+The preview command builds share metadata for the preview hostname. Production
+builds default to juleswellner.com. Native link and file sharing depend on the
+device's installed apps. No social network scripts load on the portfolio.

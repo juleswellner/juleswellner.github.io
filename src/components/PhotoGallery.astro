@@ -121,7 +121,7 @@ const largestJpeg = (view: ArtworkView) =>
 </div>
 
 <script>
-  import { openShare, closeShare } from '../sharing';
+  import { shareArtwork, closeShare } from '../sharing';
   import { observeGallery } from '../analytics';
   import PhotoSwipeLightbox from 'photoswipe/lightbox';
   import 'photoswipe/style.css';
@@ -166,7 +166,7 @@ const largestJpeg = (view: ArtworkView) =>
       html: '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32"><path d="M16 19V6m-5 5 5-5 5 5M9 14H7v11h18V14h-2" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
       onClick: (_, _button, viewer) => {
         const card = viewer.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
-        if (card) openShare(card, viewer.element, viewer.currSlide?.data.element);
+        if (card) shareArtwork(card, viewer.element, viewer.currSlide?.data.element);
       },
     });
 

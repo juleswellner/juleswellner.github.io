@@ -1,16 +1,21 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { getArtworksByCategory } from '../data/artworks';
+import heroes from '../generated/heroes.json';
 
 export const prerender = true;
+const eventTitle = 'Figurative Storytelling';
+const photo = getArtworksByCategory('sculpture')[0]?.views[0] ?? heroes.about;
 ---
 
-<BaseLayout title="Events | Jules Wellner">
+<BaseLayout title={`${eventTitle} | Jules Wellner`} photo={photo}
+  description="Jules Wellner, Suzanne Beason and Virginia Hoveden at Salmon River Fine Arts Center, January 28 through March 6, 2027.">
   <div class="mx-auto min-h-screen max-w-3xl px-6 py-24">
     <h1 class="text-center text-3xl font-medium">Events</h1>
     <article class="mt-10" aria-labelledby="figurative-storytelling">
       <header class="text-center">
         <p class="text-sm uppercase tracking-widest text-neutral-400">Special exhibit</p>
-        <h2 id="figurative-storytelling" class="mt-2 text-3xl font-medium sm:text-4xl">Figurative Storytelling</h2>
+        <h2 id="figurative-storytelling" class="mt-2 text-3xl font-medium sm:text-4xl">{eventTitle}</h2>
         <p class="mt-4">
           <a class="underline underline-offset-4" href="https://www.salmonriverfineartscenter.com/shows.html">Salmon River Fine Arts Center</a>
         </p>
@@ -20,6 +25,10 @@ export const prerender = true;
           through <time datetime="2027-03-06T14:00:00-05:00">Saturday, March 6, 2027 at 2 PM</time>
         </p>
         <p class="mt-4 font-medium">Jules Wellner, Suzanne Beason and Virginia Hoveden</p>
+        <button type="button" data-share-page="event" data-title={eventTitle} data-image={photo.fallbackSrc}
+          class="mt-5 rounded-full border border-white/40 px-5 py-2.5 hover:bg-white/10">
+          Share exhibition
+        </button>
       </header>
 
       <div class="mt-8 space-y-4 leading-7 text-neutral-200">
