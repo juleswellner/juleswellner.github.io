@@ -3,9 +3,10 @@ import type { ArtworkPiece, ArtworkImageSource, ArtworkView } from '../data/artw
 
 interface Props {
   artworks: ArtworkPiece[];
+  standalone?: boolean;
 }
 
-const { artworks } = Astro.props;
+const { artworks, standalone } = Astro.props;
 
 const srcSet = (sources: ArtworkImageSource[]) =>
   sources.map(({ src, width }) => `${src} ${width}w`).join(', ');
@@ -31,7 +32,10 @@ const largestJpeg = (view: ArtworkView) =>
 
       return (
         <section
-          class="mx-auto w-full max-w-3xl"
+          id={`work-${artwork.slug}`}
+          class="mx-auto w-full max-w-3xl scroll-mt-20"
+          data-standalone={standalone ? 'true' : undefined}
+          data-permalink={`/${artwork.category}/${artwork.slug}/`}
           data-category={artwork.category}
           data-position={artworkIndex + 1}
           data-views={artwork.views.length}
@@ -272,34 +276,51 @@ const largestJpeg = (view: ArtworkView) =>
   lightbox.on('imageSizeChange', positionArtworkMeta);
   window.addEventListener('resize', positionArtworkMeta);
 
-  let viewerHistoryActive = false;
-  let handlingPopState = false;
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-artwork-gallery]'));
+  const standalone = cards.find(card => card.dataset.standalone);
+  let restoring = false;
 
-  // PhotoSwipe creates currSlide between beforeOpen and afterInit.
+  function openFromLocation() {
+    const card = cards.find(node => node.dataset.permalink === location.pathname)
+      ?? standalone;
+    if (!card || lightbox.pswp) return;
+    if (!standalone) card.scrollIntoView({ block: 'center' });
+    lightbox.loadAndOpen(0, { gallery: card });
+  }
+
   lightbox.on('afterInit', () => {
-    const currentSlide = lightbox.pswp?.currSlide;
-    const galleryLink = currentSlide?.data.element;
-    const artworkSlug = galleryLink?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.artworkGallery;
-    if (!artworkSlug || viewerHistoryActive) return;
-
-    history.pushState({ artworkViewer: true }, '', `?artwork=${encodeURIComponent(artworkSlug)}`);
-    viewerHistoryActive = true;
+    const card = lightbox.pswp?.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
+    if (!card || standalone || history.state?.artworkViewer) return;
+    history.pushState({ artworkViewer: true }, '', card.dataset.permalink);
   });
 
   lightbox.on('close', () => {
-    if (viewerHistoryActive && !handlingPopState) history.back();
-    viewerHistoryActive = false;
-    handlingPopState = false;
+    if (!standalone && !restoring && history.state?.artworkViewer) history.back();
+    restoring = false;
   });
 
   window.addEventListener('popstate', () => {
-    if (!viewerHistoryActive || !lightbox.pswp) return;
-    handlingPopState = true;
-    lightbox.pswp.close();
+    if (lightbox.pswp && !history.state?.artworkViewer) {
+      restoring = true;
+      lightbox.pswp.close();
+    } else if (history.state?.artworkViewer) {
+      openFromLocation();
+    }
   });
 
   lightbox.init();
   observeGallery(lightbox);
+  // Older shared feed URLs used ?artwork=slug. Remove it from the return entry.
+  const legacy = new URL(location.href);
+  const selected = cards.find(card => card.dataset.artworkGallery === legacy.searchParams.get('artwork'));
+  if (selected && !standalone) {
+    legacy.searchParams.delete('artwork');
+    history.replaceState(history.state, '', legacy);
+    selected.scrollIntoView({ block: 'center' });
+    lightbox.loadAndOpen(0, { gallery: selected });
+  } else {
+    openFromLocation();
+  }
 </script>
 
 <style is:global>

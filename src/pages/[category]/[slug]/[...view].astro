@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PhotoGallery from '../../../components/PhotoGallery.astro';
+import { artworks } from '../../../data/artworks';
+import type { ArtworkPiece } from '../../../data/artwork-types';
+
+export const prerender = true;
+
+export function getStaticPaths() {
+  return artworks.map(artwork => ({
+    params: { category: artwork.category, slug: artwork.slug, view: undefined },
+    props: { artwork },
+  }));
+}
+
+interface Props {
+  artwork: ArtworkPiece;
+}
+
+const { artwork } = Astro.props;
+const title = artwork.title ?? artwork.slug.replaceAll('-', ' ');
+const feed = artwork.category === 'sculpture' ? '/' : `/${artwork.category}/`;
+const description = artwork.description || `Explore ${title} by Jules Wellner, a sculptor based in Syracuse, New York.`;
+---
+
+<BaseLayout title={`${title} | Jules Wellner`} description={description}>
+  <PhotoGallery artworks={[artwork]} standalone>
+    <a slot="heading" class="mx-auto mb-5 block max-w-3xl underline underline-offset-4" href={`${feed}#work-${artwork.slug}`}>
+      View all {artwork.category}
+    </a>
+  </PhotoGallery>
+</BaseLayout>
