@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import ShareDialog from '../components/ShareDialog.astro';
 import { getArtworksByCategory } from '../data/artworks';
 import { socialImage, type ArtworkView } from '../data/artwork-types';
 import heroes from '../generated/heroes.json';
@@ -62,6 +63,7 @@ const currentYear = new Date().getFullYear();
       <slot />
     </main>
 
+    <ShareDialog />
     <footer class="gap-6 text-center text-gray-500">
       &copy; Jules Wellner 2024 - {currentYear}
     </footer>
