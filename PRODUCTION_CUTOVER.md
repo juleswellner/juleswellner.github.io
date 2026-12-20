@@ -64,6 +64,16 @@ workers.dev URL returned by Wrangler and repeat the release checks. No domain
 bindings should be changed by this command. Record the Worker version ID.
 After cutover this command publishes to the live site.
 
+### Phase 4 deployment record
+
+Commit `2801d2b` was staged at https://juleswellner-production.pierre-312.workers.dev/
+as Worker version `897c8c2f-076d-4283-a87a-b752b9a76090`. All eight pages,
+24 permanent redirects, sitemap, robots, favicon, hero URLs, cache headers
+and unknown-route handling passed. Desktop and emulated touch Chrome passed
+the gallery and preference checks. Physical iPhone review remains open.
+The preview responded separately. GitHub Pages still served the apex and
+redirected www to it. No custom domain was attached in this phase.
+
 ## 5. Switch hosting
 
 Confirm TLS coverage before cutover. In Workers & Pages → juleswellner-production
@@ -73,6 +83,19 @@ manage the Worker DNS record and certificate. Set up a proxied www hostname
 and a permanent redirect rule from www to https://juleswellner.com preserving
 path and query. Replace the old www CNAME when ready. Enable HTTPS redirection.
 Keep workers.dev copies out of search results. Do not point production at preview.
+
+### Cutover record — 2026-12-19, approximately 23:39 UTC
+
+After the four GitHub A records were removed, Cloudflare attached the apex
+to juleswellner-production (commit 2801d2b, version listed above). Both
+1.1.1.1 and 8.8.8.8 returned Cloudflare addresses. All eight HTTPS pages,
+robots, sitemap and favicon returned 200. /DSC09367.JPG redirected with 301
+to a working JPEG. Preview still returned noindex. After enabling Always Use
+HTTPS, Cloudflare returned 301 for HTTP on the apex and preserved
+/studies/?check=1. After proxying www and deploying the redirect rule,
+both HTTP and HTTPS on www returned a single Cloudflare 301 to the HTTPS
+apex, preserving /studies/?utm_source=check&test=1. The destination returned
+200. Both 1.1.1.1 and 8.8.8.8 resolved www to Cloudflare.
 
 ## 6. Verify and monitor
 
