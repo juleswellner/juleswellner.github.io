@@ -1,15 +1,31 @@
 ---
 import '../styles/global.css';
+import ShareDialog from '../components/ShareDialog.astro';
+import { getArtworksByCategory } from '../data/artworks';
+import { socialImage, type ArtworkView } from '../data/artwork-types';
+import heroes from '../generated/heroes.json';
 
 interface Props {
   title?: string;
+  photo?: ArtworkView;
+  photoAlt?: string;
   description?: string;
 }
 
 const {
-  title = 'Jules Wellner',
+  title = 'Jules Wellner — Sculptor',
+  photo, photoAlt,
   description = 'Sculpture, Ceramics, Tile installation',
 } = Astro.props;
+const section = Astro.url.pathname.split('/')[1];
+const category = section === 'studies' || section === 'pottery' ? section : 'sculpture';
+const homepage = getArtworksByCategory('sculpture')[0]?.views[0] ?? heroes.about;
+const featured = getArtworksByCategory(category)[0];
+const hero = section === 'about' || section === 'tile' ? heroes[section] : undefined;
+const cover = photo ?? hero ?? featured?.views[0] ?? heroes.about;
+const alt = photoAlt || cover.alt || featured?.title || title;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const image = new URL(socialImage(cover), Astro.site);
 const currentYear = new Date().getFullYear();
 ---
 
@@ -22,7 +38,22 @@ const currentYear = new Date().getFullYear();
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Jules Wellner" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical.href} />
+    <meta property="og:image" content={image.href} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image.href} />
+    <meta name="twitter:image:alt" content={alt} />
     <script>
       import { startAnalytics } from '../analytics';
       startAnalytics();
@@ -33,6 +64,7 @@ const currentYear = new Date().getFullYear();
       <slot />
     </main>
 
+    <ShareDialog />
     <footer class="gap-6 text-center text-gray-500">
       &copy; Jules Wellner 2024 - {currentYear}
     </footer>
@@ -61,6 +93,10 @@ const currentYear = new Date().getFullYear();
           <li><a href="/events" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Events</a></li>
           <li><a href="/about" class="block rounded px-4 py-3 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">About</a></li>
         </ul>
+        <button type="button" data-share-page="website" data-image={homepage.fallbackSrc}
+          class="mt-2 w-full border-t border-white/20 px-4 py-3 text-left hover:bg-white/10">
+          Share website
+        </button>
       </div>
     </nav>
 
@@ -88,6 +124,10 @@ const currentYear = new Date().getFullYear();
         });
 
         navigation.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('[data-share-page]')) {
+            setMenuOpen(false);
+            menuButton.focus();
+          }
           if (event.target instanceof HTMLAnchorElement) {
             track('menu_select', { destination: event.target.pathname });
             setMenuOpen(false);

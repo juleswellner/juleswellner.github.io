@@ -1,5 +1,9 @@
 import { viewIdFromSource } from './view-id';
-import { readdir, writeFile } from 'node:fs/promises';
+import sharp from 'sharp';
+import path from 'node:path';
+import heroes from '../src/generated/heroes.json';
+import { socialImage } from '../src/data/artwork-types';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { artworkManifest } from '../src/generated/artwork-manifest';
 
 const output = 'dist/client';
@@ -46,9 +50,23 @@ async function prepareStaticAssets() {
   }
   await writeFile(`${output}/_redirects`, redirects.join('\n') + '\n');
 
+  // Preserve the entire silhouette, including tall and narrow sculptures.
+  const cards = [...views, ...Object.values(heroes)];
+  for (const view of cards) {
+    const destination = output + socialImage(view);
+    const source = destination.replace('/social/', '/generated/artwork/');
+    await mkdir(path.dirname(destination), { recursive: true });
+    await sharp(source)
+      .resize(1200, 630, { fit: 'contain', background: 'black' })
+      .keepExif()
+      .jpeg({ quality: 86 })
+      .toFile(destination);
+  }
+
   const pages = (await readdir(output, { recursive: true }))
     .filter(file => file === 'index.html' || file.endsWith('/index.html'))
-    .filter(file => !file.startsWith('analytics-'))
+    // Include the artwork in search once, regardless of its number of angles.
+    .filter(file => !file.startsWith('analytics-') && file.split('/').length <= 3)
     .sort()
     .map(file => `  <url><loc>${site}/${file.slice(0, -'index.html'.length)}</loc></url>`);
   await writeFile(`${output}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>

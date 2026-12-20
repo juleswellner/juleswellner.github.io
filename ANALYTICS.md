@@ -85,3 +85,32 @@ counts and users for the last 28 complete days. Explorations are separate.
 - **Performance** — Break down `web_vital` by name, rating, page and device.
   Compare `gallery_ready` opening time (click to loaded image and finished animation)
   with `image_error` counts by context. Abandoned opens have no ready time.
+
+## Sharing
+
+`share_menu_open` measures interest. `share` records a resolved native share request
+and `copy_link` records a clipboard write or manual copy event. `share_intent` covers Facebook
+and email clicks. Pinterest and JPEG clicks emit `pinterest_save_click` and
+`photo_download_click`. `share_website` marks actions on the portfolio link.
+These do not prove delivery or a completed post. Compare `method`, `content_type`
+and `item_id` (site-relative path). Artwork shares include the slug, category,
+title and filename-based `view_id`. Existing host and opt-out checks apply.
+
+### Visits from shared links
+
+In GA4 Explore, filter Session campaign to `portfolio_share` and compare Sessions
+by Session source and Landing page. For a single link, break down by Session
+manual ad content (the random 96-bit link ID). The medium is
+`share`. Source identifies the control used (email, facebook, pinterest,
+clipboard or native). Forwarding preserves the original tags. Native and
+clipboard cannot reveal the destination app.
+
+The compact `?s=` parameter contains a one-letter source code followed by a
+16-character ID. The site supplies campaign fields to GA4 before the initial
+page view. Earlier UTM links still work.
+
+Each link action carries the same `share_id` as its corresponding
+`share_landing` event on arrival. Use event counts for tagged page loads
+(including reloads), not unique people. Manual copies of the displayed URL
+reuse its ID. No persistent sharer ID is created. Photo-only actions have no
+link. Stripped tags, analytics blockers and opt-outs can leave gaps.

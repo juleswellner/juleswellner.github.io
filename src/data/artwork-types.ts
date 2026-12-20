@@ -53,3 +53,10 @@ export interface ArtworkPiece {
   primaryView: string;
   views: ArtworkView[];
 }
+
+// Base the card URL on the fingerprinted photo so edits invalidate social caches.
+export function socialImage(view: ArtworkView): string {
+  const source = view.variants.jpeg.find(image => image.width >= 1200) ?? view.variants.jpeg.at(-1);
+  if (!source) throw new Error(`Missing social image for ${view.id}`);
+  return source.src.replace('/generated/artwork/', '/social/');
+}

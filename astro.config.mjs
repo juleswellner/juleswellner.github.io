@@ -8,5 +8,5 @@ export default defineConfig({
     prerenderEnvironment: 'node',
   }),
   session: false,
-  site: 'https://juleswellner.com',
+  site: process.env.PREVIEW_SITE || 'https://juleswellner.com',
 });
