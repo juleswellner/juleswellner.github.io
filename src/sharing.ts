@@ -2,6 +2,19 @@ export function openShare(card: HTMLElement, viewer?: HTMLElement) {
   const dialog = document.querySelector<HTMLDialogElement>('#share-dialog')!;
   const title = card.dataset.artworkTitle ?? 'Jules Wellner';
   const url = new URL(card.dataset.permalink!, location.origin).href;
+  const photo = card.querySelector<HTMLAnchorElement>('a[data-pswp-width]')!.href;
+  const description = `${title} — Jules Wellner`;
+  const link = (id: string) => dialog.querySelector<HTMLAnchorElement>(`#share-${id}`)!;
+  const facebook = new URL('https://www.facebook.com/sharer/sharer.php');
+  facebook.searchParams.set('u', url);
+  link('facebook').href = facebook.href;
+  const pinterest = new URL('https://www.pinterest.com/pin/create/button/');
+  pinterest.search = new URLSearchParams({ url, media: photo, description }).toString();
+  link('pinterest').href = pinterest.href;
+  link('email').href = `mailto:?subject=${encodeURIComponent(description)}&body=${encodeURIComponent(url)}`;
+  link('image').href = photo;
+  link('image').download = `${card.dataset.artworkGallery}.jpg`;
+
   const native = dialog.querySelector<HTMLButtonElement>('#share-native')!;
   const copy = dialog.querySelector<HTMLButtonElement>('#share-copy')!;
   const input = dialog.querySelector<HTMLInputElement>('#share-url')!;
