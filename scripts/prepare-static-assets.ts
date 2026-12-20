@@ -51,7 +51,7 @@ async function prepareStaticAssets() {
   await writeFile(`${output}/_redirects`, redirects.join('\n') + '\n');
 
   // Preserve the entire silhouette, including tall and narrow sculptures.
-  const cards = [...artworkManifest.map(piece => piece.views[0]), ...Object.values(heroes)];
+  const cards = [...views, ...Object.values(heroes)];
   for (const view of cards) {
     const destination = output + socialImage(view);
     const source = destination.replace('/social/', '/generated/artwork/');
@@ -65,7 +65,8 @@ async function prepareStaticAssets() {
 
   const pages = (await readdir(output, { recursive: true }))
     .filter(file => file === 'index.html' || file.endsWith('/index.html'))
-    .filter(file => !file.startsWith('analytics-'))
+    // Include the artwork in search once, regardless of its number of angles.
+    .filter(file => !file.startsWith('analytics-') && file.split('/').length <= 3)
     .sort()
     .map(file => `  <url><loc>${site}/${file.slice(0, -'index.html'.length)}</loc></url>`);
   await writeFile(`${output}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>

@@ -47,6 +47,7 @@ const largestJpeg = (view: ArtworkView) =>
         >
           <a
             class="group relative block overflow-hidden bg-neutral-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            data-view={primaryView.id}
             href={largestJpeg(primaryView)}
             data-pswp-width={primaryView.width}
             data-pswp-height={primaryView.height}
@@ -102,6 +103,7 @@ const largestJpeg = (view: ArtworkView) =>
           {artwork.views.slice(1).map((view) => (
             <a
               class="hidden"
+              data-view={view.id}
               href={largestJpeg(view)}
               data-pswp-width={view.width}
               data-pswp-height={view.height}
@@ -164,7 +166,7 @@ const largestJpeg = (view: ArtworkView) =>
       html: '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32"><path d="M16 19V6m-5 5 5-5 5 5M9 14H7v11h18V14h-2" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
       onClick: (_, _button, viewer) => {
         const card = viewer.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
-        if (card) openShare(card, viewer.element);
+        if (card) openShare(card, viewer.element, viewer.currSlide?.data.element);
       },
     });
 
@@ -301,17 +303,28 @@ const largestJpeg = (view: ArtworkView) =>
   let restoring = false;
 
   function openFromLocation() {
-    const card = cards.find(node => node.dataset.permalink === location.pathname)
-      ?? standalone;
+    const card = standalone ?? cards.find(node => location.pathname.startsWith(node.dataset.permalink!));
     if (!card || lightbox.pswp) return;
     if (!standalone) card.scrollIntoView({ block: 'center' });
-    lightbox.loadAndOpen(0, { gallery: card });
+    const index = Array.from(card.querySelectorAll<HTMLAnchorElement>('a[data-view]'))
+      .findIndex(link => location.pathname === `${card.dataset.permalink}${link.dataset.view}/`);
+    lightbox.loadAndOpen(Math.max(0, index), { gallery: card });
   }
 
   lightbox.on('afterInit', () => {
     const card = lightbox.pswp?.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
     if (!card || standalone || history.state?.artworkViewer) return;
     history.pushState({ artworkViewer: true }, '', card.dataset.permalink);
+  });
+
+  // Replace the current entry on a swipe so Back still closes in one step.
+  lightbox.on('change', () => {
+    if (standalone || !history.state?.artworkViewer) return;
+    const link = lightbox.pswp?.currSlide?.data.element;
+    const base = link?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.permalink;
+    if (base && link?.dataset.view) {
+      history.replaceState(history.state, '', `${base}${link.dataset.view}/`);
+    }
   });
 
   lightbox.on('close', () => {

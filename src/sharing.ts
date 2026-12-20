@@ -1,19 +1,20 @@
-export function openShare(card: HTMLElement, viewer?: HTMLElement) {
+export function openShare(card: HTMLElement, viewer?: HTMLElement, slide?: HTMLElement) {
   const dialog = document.querySelector<HTMLDialogElement>('#share-dialog')!;
   const title = card.dataset.artworkTitle ?? 'Jules Wellner';
-  const url = new URL(card.dataset.permalink!, location.origin).href;
-  const photo = card.querySelector<HTMLAnchorElement>('a[data-pswp-width]')!.href;
+  const linkPath = card.dataset.permalink! + (slide ? `${slide.dataset.view}/` : '');
+  const url = new URL(linkPath, location.origin).href;
+  const photo = (slide ?? card.querySelector('a[data-view]')!) as HTMLAnchorElement;
   const description = `${title} — Jules Wellner`;
   const link = (id: string) => dialog.querySelector<HTMLAnchorElement>(`#share-${id}`)!;
   const facebook = new URL('https://www.facebook.com/sharer/sharer.php');
   facebook.searchParams.set('u', url);
   link('facebook').href = facebook.href;
   const pinterest = new URL('https://www.pinterest.com/pin/create/button/');
-  pinterest.search = new URLSearchParams({ url, media: photo, description }).toString();
+  pinterest.search = new URLSearchParams({ url, media: photo.href, description }).toString();
   link('pinterest').href = pinterest.href;
   link('email').href = `mailto:?subject=${encodeURIComponent(description)}&body=${encodeURIComponent(url)}`;
-  link('image').href = photo;
-  link('image').download = `${card.dataset.artworkGallery}.jpg`;
+  link('image').href = photo.href;
+  link('image').download = `${card.dataset.artworkGallery}-${photo.dataset.view}.jpg`;
 
   const native = dialog.querySelector<HTMLButtonElement>('#share-native')!;
   const copy = dialog.querySelector<HTMLButtonElement>('#share-copy')!;
