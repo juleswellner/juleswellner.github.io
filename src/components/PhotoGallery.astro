@@ -3,10 +3,10 @@ import type { ArtworkPiece, ArtworkImageSource, ArtworkView } from '../data/artw
 
 interface Props {
   artworks: ArtworkPiece[];
-  standalone?: boolean;
+  sharedSlug?: string;
 }
 
-const { artworks, standalone } = Astro.props;
+const { artworks, sharedSlug } = Astro.props;
 
 const srcSet = (sources: ArtworkImageSource[]) =>
   sources.map(({ src, width }) => `${src} ${width}w`).join(', ');
@@ -17,112 +17,10 @@ const largestJpeg = (view: ArtworkView) =>
   ).src;
 ---
 
-<div class="mx-auto min-h-screen w-full max-w-5xl px-3 pb-12 pt-20 sm:px-6">
-  <slot name="heading" />
-  <div class="flex flex-col gap-10">
-    {artworks.map((artwork, artworkIndex) => {
-      const primaryView = artwork.views[0];
-      // Match px-3, sm:px-6, max-w-3xl and the 80vh object-contain limit.
-      const heightLimitedWidth = (80 * primaryView.width / primaryView.height).toFixed(3);
-      const sizes = [
-        `(min-width: 640px) min(48rem, 100vw - 3rem, ${heightLimitedWidth}vh)`,
-        `min(100vw - 1.5rem, ${heightLimitedWidth}vh)`,
-      ].join(', ');
-      const year = artwork.date?.slice(0, 4);
-
-      return (
-        <section
-          id={`work-${artwork.slug}`}
-          class="mx-auto w-full max-w-3xl scroll-mt-20"
-          data-standalone={standalone ? 'true' : undefined}
-          data-permalink={`/${artwork.category}/${artwork.slug}/`}
-          data-category={artwork.category}
-          data-position={artworkIndex + 1}
-          data-views={artwork.views.length}
-          data-artwork-gallery={artwork.slug}
-          data-artwork-title={artwork.title ?? artwork.slug.replaceAll('-', ' ')}
-          data-artwork-year={year ?? ''}
-          data-artwork-description={artwork.description ?? ''}
-          aria-labelledby={`title-${artwork.slug}`}
-        >
-          <a
-            class="group relative block overflow-hidden bg-neutral-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-            data-view={primaryView.id}
-            href={largestJpeg(primaryView)}
-            data-pswp-width={primaryView.width}
-            data-pswp-height={primaryView.height}
-            data-pswp-srcset={srcSet(primaryView.variants.jpeg)}
-            aria-label={`View ${artwork.title ?? 'artwork'}${artwork.views.length > 1 ? `, ${artwork.views.length} views` : ''}`}
-          >
-            <picture class="block">
-              <source type="image/avif" srcset={srcSet(primaryView.variants.avif)} sizes={sizes} />
-              <source type="image/webp" srcset={srcSet(primaryView.variants.webp)} sizes={sizes} />
-              <img
-                class="mx-auto block h-auto max-h-[80vh] w-full object-contain"
-                src={primaryView.fallbackSrc}
-                srcset={srcSet(primaryView.variants.jpeg)}
-                sizes={sizes}
-                alt={primaryView.alt || artwork.description || artwork.title || 'Sculpture artwork'}
-                width={primaryView.width}
-                height={primaryView.height}
-                loading={artworkIndex === 0 ? 'eager' : 'lazy'}
-                fetchpriority={artworkIndex === 0 ? 'high' : 'auto'}
-              />
-              {artwork.views.length > 1 && (
-                <span
-                  class="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/60 px-2.5 py-2"
-                  aria-hidden="true"
-                >
-                  {artwork.views.map((_, viewIndex) => (
-                    <span
-                      class:list={[
-                        'h-1.5 w-1.5 rounded-full',
-                        viewIndex === 0 ? 'bg-white' : 'bg-white/40',
-                      ]}
-                    />
-                  ))}
-                </span>
-              )}
-            </picture>
-          </a>
-
-          <div class="flex items-center justify-between gap-2 px-1 pt-1">
-            <h2 id={`title-${artwork.slug}`} class="text-lg font-medium">
-              {artwork.title ?? artwork.slug.replaceAll('-', ' ')}
-              {year && <span class="ml-2 text-sm font-normal text-neutral-400">{year}</span>}
-            </h2>
-            <button type="button" data-share-artwork aria-label={`Share ${artwork.title ?? artwork.slug}`}
-              class="flex min-h-11 items-center gap-2 rounded px-2 text-sm text-neutral-300 hover:bg-white/10 hover:text-white">
-              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2" />
-              </svg>
-              Share
-            </button>
-          </div>
-
-          {artwork.views.slice(1).map((view) => (
-            <a
-              class="hidden"
-              data-view={view.id}
-              href={largestJpeg(view)}
-              data-pswp-width={view.width}
-              data-pswp-height={view.height}
-              data-pswp-srcset={srcSet(view.variants.jpeg)}
-              data-avif={srcSet(view.variants.avif)}
-              data-webp={srcSet(view.variants.webp)}
-              aria-hidden="true"
-              tabindex="-1"
-            />
-          ))}
-        </section>
-      );
-    })}
-  </div>
-</div>
-
 <script>
   import { shareArtwork, closeShare } from '../sharing';
   import { observeGallery } from '../analytics';
+  import { enableFeedSwipe } from '../feed-swipe';
   import PhotoSwipeLightbox from 'photoswipe/lightbox';
   import 'photoswipe/style.css';
 
@@ -239,115 +137,119 @@ const largestJpeg = (view: ArtworkView) =>
     });
   });
 
-  let dotsPositionFrame = 0;
-  let metaPositionFrame = 0;
+  let overlayFrame = 0;
+  const positionOverlays = () => {
+    cancelAnimationFrame(overlayFrame);
+    overlayFrame = requestAnimationFrame(() => {
+      const viewer = lightbox.pswp;
+      const root = viewer?.element;
+      const image = viewer?.currSlide?.content.element;
+      if (!root || !(image instanceof HTMLImageElement)) return;
 
-  const positionArtworkMeta = () => {
-    cancelAnimationFrame(metaPositionFrame);
-    metaPositionFrame = requestAnimationFrame(() => {
-      const photoSwipe = lightbox.pswp;
-      const meta = photoSwipe?.element?.querySelector<HTMLElement>('.pswp__artwork-meta');
-      const image = photoSwipe?.currSlide?.content.element;
-      if (!meta || meta.hidden || !(image instanceof HTMLImageElement)) return;
-
-      const imageBounds = image.getBoundingClientRect();
-      if (!imageBounds.width || !imageBounds.height) return;
-
+      // Keep the overlays relative to the viewer viewport.
+      const bounds = image.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const viewport = root.getBoundingClientRect();
+      const imageLeft = bounds.left - viewport.left;
+      const imageBottom = bounds.bottom - viewport.top;
       const inset = 12;
-      const left = Math.max(inset, Math.min(imageBounds.left, window.innerWidth - inset));
-      meta.style.left = `${left}px`;
-      meta.style.top = `${Math.min(imageBounds.bottom + 8, window.innerHeight - meta.offsetHeight - inset)}px`;
-      meta.style.width = `${Math.min(imageBounds.width, window.innerWidth - left - inset)}px`;
+      const dots = root.querySelector<HTMLElement>('.pswp__view-dots-indicator');
+      const meta = root.querySelector<HTMLElement>('.pswp__artwork-meta');
+      if (dots && !dots.hidden) {
+        const { width, height } = dots.getBoundingClientRect();
+        const center = imageLeft + (bounds.width - width) / 2;
+        const left = Math.max(inset, Math.min(center, viewport.width - width - inset));
+        const top = Math.max(inset, Math.min(imageBottom, viewport.height) - height - inset);
+        dots.style.left = `${left}px`;
+        dots.style.top = `${top}px`;
+      }
+      if (meta && !meta.hidden) {
+        const left = Math.max(inset, Math.min(imageLeft, viewport.width - inset));
+        meta.style.left = `${left}px`;
+        meta.style.width = `${Math.min(bounds.width, viewport.width - left - inset)}px`;
+        meta.style.top = `${Math.min(imageBottom + 8, viewport.height - meta.offsetHeight - inset)}px`;
+      }
     });
   };
 
-  const positionDots = () => {
-    cancelAnimationFrame(dotsPositionFrame);
-    dotsPositionFrame = requestAnimationFrame(() => {
-      const photoSwipe = lightbox.pswp;
-      const dots = photoSwipe?.element?.querySelector<HTMLElement>('.pswp__view-dots-indicator');
-      const image = photoSwipe?.currSlide?.content.element;
-      if (!dots || dots.hidden || !(image instanceof HTMLImageElement)) return;
-
-      const imageBounds = image.getBoundingClientRect();
-      if (!imageBounds.width || !imageBounds.height) return;
-
-      const dotsBounds = dots.getBoundingClientRect();
-      const inset = 12;
-      const maxLeft = window.innerWidth - dotsBounds.width - inset;
-      const maxTop = window.innerHeight - dotsBounds.height - inset;
-      const centeredLeft = imageBounds.left + (imageBounds.width - dotsBounds.width) / 2;
-      const left = Math.min(Math.max(centeredLeft, inset), maxLeft);
-      const top = Math.min(Math.max(imageBounds.bottom - dotsBounds.height - inset, inset), maxTop);
-
-      dots.style.left = `${left}px`;
-      dots.style.top = `${top}px`;
-      dots.style.right = 'auto';
-      dots.style.bottom = 'auto';
-    });
-  };
-
-  lightbox.on('afterInit', positionDots);
-  lightbox.on('change', positionDots);
-  lightbox.on('zoomPanUpdate', positionDots);
-  lightbox.on('imageSizeChange', positionDots);
-  window.addEventListener('resize', positionDots);
-  lightbox.on('afterInit', positionArtworkMeta);
-  lightbox.on('change', positionArtworkMeta);
-  lightbox.on('zoomPanUpdate', positionArtworkMeta);
-  lightbox.on('imageSizeChange', positionArtworkMeta);
-  window.addEventListener('resize', positionArtworkMeta);
+  lightbox.on('afterInit', positionOverlays);
+  lightbox.on('change', positionOverlays);
+  lightbox.on('zoomPanUpdate', positionOverlays);
+  lightbox.on('imageSizeChange', positionOverlays);
+  lightbox.on('loadComplete', positionOverlays);
+  window.addEventListener('resize', positionOverlays);
 
   const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-artwork-gallery]'));
-  const standalone = cards.find(card => card.dataset.standalone);
-  let restoring = false;
+  const sharedCard = cards.find(card => location.pathname.startsWith(card.dataset.permalink!));
+  let revealFeed = !!sharedCard;
 
   function openFromLocation() {
-    const card = standalone ?? cards.find(node => location.pathname.startsWith(node.dataset.permalink!));
+    const card = cards.find(node => location.pathname.startsWith(node.dataset.permalink!));
     if (!card || lightbox.pswp) return;
-    if (!standalone) card.scrollIntoView({ block: 'center' });
+    card.scrollIntoView({ block: 'center' });
     const index = Array.from(card.querySelectorAll<HTMLAnchorElement>('a[data-view]'))
       .findIndex(link => location.pathname === `${card.dataset.permalink}${link.dataset.view}/`);
     lightbox.loadAndOpen(Math.max(0, index), { gallery: card });
   }
 
   lightbox.on('afterInit', () => {
-    const card = lightbox.pswp?.currSlide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
-    if (!card || standalone || history.state?.artworkViewer) return;
-    history.pushState({ artworkViewer: true }, '', card.dataset.permalink);
-  });
-
-  // Replace the current entry on a swipe so Back still closes in one step.
-  lightbox.on('change', () => {
-    if (standalone || !history.state?.artworkViewer) return;
-    const link = lightbox.pswp?.currSlide?.data.element;
-    const base = link?.closest<HTMLElement>('[data-artwork-gallery]')?.dataset.permalink;
-    if (base && link?.dataset.view) {
-      history.replaceState(history.state, '', `${base}${link.dataset.view}/`);
+    const viewer = lightbox.pswp;
+    const slide = viewer?.currSlide;
+    const card = slide?.data.element?.closest<HTMLElement>('[data-artwork-gallery]');
+    if (!viewer || !card) return;
+    const base = card.dataset.permalink!;
+    if (!history.state?.artworkViewer) {
+      const view = slide?.data.element?.dataset.view;
+      let url = slide?.index && view ? `${base}${view}/` : base;
+      if (revealFeed) {
+        // Keep the incoming URL (including share attribution) above a feed entry.
+        url = location.href;
+        const feed = card.closest<HTMLElement>('[data-feed-url]')?.dataset.feedUrl ?? '/';
+        history.replaceState(null, '', `${feed}#${card.id}`);
+      }
+      history.pushState({ artworkViewer: true }, '', url);
     }
+
+    // Register after the initial change so only subsequent swipes replace the URL.
+    viewer.on('change', () => {
+      const view = viewer.currSlide?.data.element?.dataset.view;
+      if (history.state?.artworkViewer && view) {
+        history.replaceState(history.state, '', `${base}${view}/`);
+      }
+    });
   });
 
   lightbox.on('close', () => {
     closeShare();
-    if (!standalone && !restoring && history.state?.artworkViewer) history.back();
-    restoring = false;
+    if (revealFeed && sharedCard) {
+      revealFeed = false;
+      const category = sharedCard.dataset.category;
+      document.title = category === 'studies' ? 'Studies | Jules Wellner'
+        : category === 'pottery' ? 'Pottery | Jules Wellner' : 'Jules Wellner — Sculptor';
+      // Keep unrelated lazy images out of the initial shared-photo download.
+      for (const card of cards) card.hidden = false;
+      sharedCard.scrollIntoView({ block: 'center' });
+    }
+    // Back has already changed the state by the time popstate closes the viewer.
+    if (history.state?.artworkViewer) history.back();
   });
 
   window.addEventListener('popstate', () => {
     if (lightbox.pswp && !history.state?.artworkViewer) {
-      restoring = true;
-      lightbox.pswp.close();
+      if (!lightbox.pswp.isDestroying) lightbox.pswp.close();
     } else if (history.state?.artworkViewer) {
-      openFromLocation();
+      // Wait for the browser to restore scroll before centering the artwork.
+      requestAnimationFrame(openFromLocation);
     }
   });
 
+  enableFeedSwipe(lightbox, cards, positionOverlays);
   lightbox.init();
   observeGallery(lightbox);
   // Older shared feed URLs used ?artwork=slug. Remove it from the return entry.
   const legacy = new URL(location.href);
   const selected = cards.find(card => card.dataset.artworkGallery === legacy.searchParams.get('artwork'));
-  if (selected && !standalone) {
+  if (selected && !sharedCard) {
     legacy.searchParams.delete('artwork');
     history.replaceState(history.state, '', legacy);
     selected.scrollIntoView({ block: 'center' });
@@ -357,18 +259,124 @@ const largestJpeg = (view: ArtworkView) =>
   }
 </script>
 
+<div class="mx-auto min-h-screen w-full max-w-5xl px-3 pb-12 pt-20 sm:px-6">
+  <slot name="heading" />
+  <div class="flex flex-col gap-10">
+    {artworks.map((artwork, artworkIndex) => {
+      const priority = sharedSlug ? artwork.slug === sharedSlug : artworkIndex === 0;
+      const primaryView = artwork.views[0];
+      // Match px-3, sm:px-6, max-w-3xl and the 80vh object-contain limit.
+      const heightLimitedWidth = (80 * primaryView.width / primaryView.height).toFixed(3);
+      const sizes = [
+        `(min-width: 640px) min(48rem, 100vw - 3rem, ${heightLimitedWidth}vh)`,
+        `min(100vw - 1.5rem, ${heightLimitedWidth}vh)`,
+      ].join(', ');
+      const year = artwork.date?.slice(0, 4);
+
+      return (
+        <section
+          id={`work-${artwork.slug}`}
+          class="mx-auto w-full max-w-3xl scroll-mt-20"
+          hidden={!!sharedSlug && sharedSlug !== artwork.slug}
+          data-permalink={`/${artwork.category}/${artwork.slug}/`}
+          data-category={artwork.category}
+          data-position={artworkIndex + 1}
+          data-views={artwork.views.length}
+          data-artwork-gallery={artwork.slug}
+          data-artwork-title={artwork.title ?? artwork.slug.replaceAll('-', ' ')}
+          data-artwork-year={year ?? ''}
+          data-artwork-description={artwork.description ?? ''}
+          aria-labelledby={`title-${artwork.slug}`}
+        >
+          <a
+            class="group relative block overflow-hidden bg-neutral-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            data-view={primaryView.id}
+            href={`/${artwork.category}/${artwork.slug}/`}
+            data-pswp-src={largestJpeg(primaryView)}
+            data-pswp-width={primaryView.width}
+            data-pswp-height={primaryView.height}
+            data-pswp-srcset={srcSet(primaryView.variants.jpeg)}
+            aria-label={`View ${artwork.title ?? 'artwork'}${artwork.views.length > 1 ? `, ${artwork.views.length} views` : ''}`}
+          >
+            <picture class="block">
+              <source type="image/avif" srcset={srcSet(primaryView.variants.avif)} sizes={sizes} />
+              <source type="image/webp" srcset={srcSet(primaryView.variants.webp)} sizes={sizes} />
+              <img
+                class="mx-auto block h-auto max-h-[80vh] w-full object-contain"
+                src={primaryView.fallbackSrc}
+                srcset={srcSet(primaryView.variants.jpeg)}
+                sizes={sizes}
+                alt={primaryView.alt || artwork.description || artwork.title || 'Sculpture artwork'}
+                width={primaryView.width}
+                height={primaryView.height}
+                loading={priority ? 'eager' : 'lazy'}
+                fetchpriority={priority ? 'high' : 'auto'}
+              />
+              {artwork.views.length > 1 && (
+                <span
+                  class="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/60 px-2.5 py-2"
+                  aria-hidden="true"
+                >
+                  {artwork.views.map((_, viewIndex) => (
+                    <span
+                      class:list={[
+                        'h-1.5 w-1.5 rounded-full',
+                        viewIndex === 0 ? 'bg-white' : 'bg-white/40',
+                      ]}
+                    />
+                  ))}
+                </span>
+              )}
+            </picture>
+          </a>
+
+          <div class="flex items-center justify-between gap-2 px-1 pt-1">
+            <h2 id={`title-${artwork.slug}`} class="text-lg font-medium">
+              {artwork.title ?? artwork.slug.replaceAll('-', ' ')}
+              {year && <span class="ml-2 text-sm font-normal text-neutral-400">{year}</span>}
+            </h2>
+            <button type="button" data-share-artwork aria-label={`Share ${artwork.title ?? artwork.slug}`}
+              class="flex min-h-11 items-center gap-2 rounded px-2 text-sm text-neutral-300 hover:bg-white/10 hover:text-white">
+              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2" />
+              </svg>
+              Share
+            </button>
+          </div>
+
+          {artwork.views.slice(1).map((view) => (
+            <a
+              class="hidden"
+              data-view={view.id}
+              href={largestJpeg(view)}
+              data-pswp-width={view.width}
+              data-pswp-height={view.height}
+              data-pswp-srcset={srcSet(view.variants.jpeg)}
+              data-avif={srcSet(view.variants.avif)}
+              data-webp={srcSet(view.variants.webp)}
+              aria-hidden="true"
+              tabindex="-1"
+            />
+          ))}
+        </section>
+      );
+    })}
+  </div>
+</div>
+
 <style is:global>
   [data-artwork-gallery] > a,
   [data-artwork-gallery] picture {
     -webkit-touch-callout: none;
   }
 
-  .pswp__button--close {
+  .pswp .pswp__button--close {
+    flex: none;
     width: 56px;
     height: 56px;
     margin: 2px 8px;
     border-radius: 50%;
-    background: #000 !important;
+    background: radial-gradient(circle, #000 27px, transparent 28px) !important;
   }
 
   .pswp__button--close .pswp__icn {

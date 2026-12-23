@@ -17,7 +17,7 @@ export function shareArtwork(card: HTMLElement, viewer?: HTMLElement, slide?: HT
     type: slide ? 'perspective' : 'artwork',
     title: card.dataset.artworkTitle ?? 'Artwork',
     path: card.dataset.permalink + (slide ? `${photo.dataset.view}/` : ''),
-    image: photo.href,
+    image: photo.dataset.pswpSrc ?? photo.href,
     viewer,
     fields: {
       artwork_slug: card.dataset.artworkGallery ?? '',

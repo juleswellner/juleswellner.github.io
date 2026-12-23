@@ -1,0 +1,29 @@
+---
+import PhotoGallery from './PhotoGallery.astro';
+import { getArtworksByCategory } from '../data/artworks';
+import type { ArtworkCategory } from '../data/artwork-types';
+
+interface Props {
+  category: ArtworkCategory;
+  sharedSlug?: string;
+}
+
+const { category, sharedSlug } = Astro.props;
+const feed = category === 'sculpture' ? '/' : `/${category}/`;
+const studies = category === 'studies';
+---
+
+<div data-feed-url={feed} class={studies ? 'min-h-screen px-8 pb-20 sm:px-20' : 'items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20'}>
+  <div class="flex gap-4 justify-center">
+    <PhotoGallery artworks={getArtworksByCategory(category)} sharedSlug={sharedSlug}>
+      <Fragment slot="heading">
+        {studies && <h1 class="mb-6 text-center text-3xl font-medium">Studies</h1>}
+        {sharedSlug && (
+          <noscript>
+            <a class="block text-center underline" href={`${feed}#work-${sharedSlug}`}>View all {category}</a>
+          </noscript>
+        )}
+      </Fragment>
+    </PhotoGallery>
+  </div>
+</div>

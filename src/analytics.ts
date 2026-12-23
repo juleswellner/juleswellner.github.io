@@ -1,3 +1,4 @@
+import { swipeStart } from './feed-swipe';
 import { shareArrival } from './share-links';
 import type PhotoSwipeLightbox from 'photoswipe/lightbox';
 import { collectAnalytics, optedOut } from './analytics-preference';
@@ -158,12 +159,15 @@ export function observeGallery(lightbox: PhotoSwipeLightbox) {
     impression(card);
     active = artworkFields(card);
     index = viewer.currIndex;
+    const swipe = swipeStart(viewer.options.dataSource);
+    if (swipe !== undefined) clickedAt = swipe;
     visited.clear();
     visited.add(index);
     zoomed.clear();
     elapsed = 0;
     visibleSince = document.hidden ? 0 : performance.now();
     track('artwork_open', {
+      ...(swipe !== undefined ? { open_method: 'swipe_left' } : {}),
       ...slideFields(),
       ...(firstOpen ? { first_open_ms: Math.round(performance.now()) } : {}),
     });
