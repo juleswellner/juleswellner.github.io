@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import PhotoGallery from '../../../components/PhotoGallery.astro';
+import CategoryFeed from '../../../components/CategoryFeed.astro';
 import { artworks } from '../../../data/artworks';
 import type { ArtworkPiece } from '../../../data/artwork-types';
 
@@ -20,14 +20,9 @@ interface Props {
 const { artwork } = Astro.props;
 const selected = artwork.views.find(view => view.id === Astro.params.view) ?? artwork.views[0];
 const title = artwork.title ?? artwork.slug.replaceAll('-', ' ');
-const feed = artwork.category === 'sculpture' ? '/' : `/${artwork.category}/`;
 const description = artwork.description || `Explore ${title} by Jules Wellner, a sculptor based in Syracuse, New York.`;
 ---
 
 <BaseLayout title={`${title} | Jules Wellner`} description={description} photo={selected} photoAlt={selected.alt || title}>
-  <PhotoGallery artworks={[artwork]} standalone>
-    <a slot="heading" class="mx-auto mb-5 block max-w-3xl underline underline-offset-4" href={`${feed}#work-${artwork.slug}`}>
-      View all {artwork.category}
-    </a>
-  </PhotoGallery>
+  <CategoryFeed category={artwork.category} sharedSlug={artwork.slug} />
 </BaseLayout>

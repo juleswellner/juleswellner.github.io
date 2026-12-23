@@ -1,17 +1,10 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import PhotoGallery from '../../components/PhotoGallery.astro';
-import { getArtworksByCategory } from '../../data/artworks';
+import CategoryFeed from '../../components/CategoryFeed.astro';
 
 export const prerender = true;
-
-const artworks = getArtworksByCategory('pottery');
 ---
 
 <BaseLayout title="Pottery | Jules Wellner" description="Ceramic cups and mugs by Jules Wellner.">
-  <div class="items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-    <div class="flex gap-4 justify-center">
-      <PhotoGallery artworks={artworks} />
-    </div>
-  </div>
+  <CategoryFeed category="pottery" />
 </BaseLayout>

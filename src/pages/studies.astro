@@ -1,19 +1,10 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PhotoGallery from '../components/PhotoGallery.astro';
-import { getArtworksByCategory } from '../data/artworks';
+import CategoryFeed from '../components/CategoryFeed.astro';
 
 export const prerender = true;
-
-const artworks = getArtworksByCategory('studies');
 ---
 
 <BaseLayout title="Studies | Jules Wellner" description="Sculptural studies by Jules Wellner.">
-  <div class="min-h-screen px-8 pb-20 sm:px-20">
-    <div class="flex gap-4 justify-center">
-      <PhotoGallery artworks={artworks}>
-        <h1 slot="heading" class="mb-6 text-center text-3xl font-medium">Studies</h1>
-      </PhotoGallery>
-    </div>
-  </div>
+  <CategoryFeed category="studies" />
 </BaseLayout>
